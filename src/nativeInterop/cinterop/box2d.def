@@ -1,0 +1,9 @@
+headers = box2d/box2d.h
+headerFilter = box2d/**
+
+package = io.github.joaomcl.boks2d.native
+
+staticLibraries = libbox2d.a
+libraryPaths.ios_arm64 = build/box2d/ios-arm64/src
+libraryPaths.ios_simulator_arm64 = build/box2d/ios-simulator-arm64/src
+libraryPaths.ios_x64 = build/box2d/ios-simulator-x64/src

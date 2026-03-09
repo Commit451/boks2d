@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build-desktop-natives:
+    name: Desktop Natives
+    uses: ./.github/workflows/_build-native-desktop.yml
+
+  build-android-natives:
+    name: Android Natives
+    uses: ./.github/workflows/_build-native-android.yml
+
+  package:
+    name: Package
+    needs: [build-desktop-natives, build-android-natives]
+    runs-on: [self-hosted, macOS]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Clean
+        run: ./gradlew clean --no-daemon
+
+      # Download desktop natives
+      - name: Download macOS arm64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-macos-arm64.dylib
+          path: build/jniLibs/macos-arm64/
+
+      - name: Download macOS x64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-macos-x64.dylib
+          path: build/jniLibs/macos-x64/
+
+      - name: Download Linux x64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-linux-x64.so
+          path: build/jniLibs/linux-x64/
+
+      - name: Download Windows x64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: boks2d-windows-x64.dll
+          path: build/jniLibs/windows-x64/
+
+      # Download Android natives
+      - name: Download Android arm64-v8a native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-arm64-v8a.so
+          path: build/androidJniLibs/arm64-v8a/
+
+      - name: Download Android armeabi-v7a native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-armeabi-v7a.so
+          path: build/androidJniLibs/armeabi-v7a/
+
+      - name: Download Android x86_64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-x86_64.so
+          path: build/androidJniLibs/x86_64/
+
+      - name: Download Android x86 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-x86.so
+          path: build/androidJniLibs/x86/
+
+      # Run tests (fail fast before publishing)
+      - name: Run JVM tests
+        run: |
+          ./gradlew jvmTest \
+            -x buildJniMacosArm64 -x buildJniMacosX64 \
+            -x buildJniLinuxX64 -x buildJniWindowsX64 \
+            --no-daemon
+
+      - name: Run iOS tests
+        run: ./gradlew iosSimulatorArm64Test --no-daemon
+
+      # Publish to Maven Local (builds iOS from scratch on macOS)
+      - name: Publish to Maven Local
+        run: |
+          ./gradlew publishToMavenLocal \
+            -x buildJniMacosArm64 -x buildJniMacosX64 \
+            -x buildJniLinuxX64 -x buildJniWindowsX64 \
+            -x buildJniAndroid \
+            --no-daemon
+
+      - name: Verify artifacts
+        run: |
+          ./gradlew verifyArtifacts \
+            -x buildJniMacosArm64 -x buildJniMacosX64 \
+            -x buildJniLinuxX64 -x buildJniWindowsX64 \
+            -x buildJniAndroid \
+            --no-daemon
+
+      # Upload Maven repository for debugging (includes all artifacts: JVM, Android, iOS)
+      - name: Upload Maven repository
+        uses: actions/upload-artifact@v4
+        with:
+          name: maven-repo-boks2d
+          path: ~/.m2/repository/io/github/joaomcl/
+          if-no-files-found: error
+          retention-days: 7

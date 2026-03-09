@@ -1,0 +1,106 @@
+name: Build and publish release
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  build:
+    name: Build
+    uses: ./.github/workflows/build-lib.yml
+
+  publish:
+    name: Publish to Maven Central
+    needs: build
+    runs-on: [self-hosted, macOS]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # Download desktop natives
+      - name: Download macOS arm64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-macos-arm64.dylib
+          path: build/jniLibs/macos-arm64/
+
+      - name: Download macOS x64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-macos-x64.dylib
+          path: build/jniLibs/macos-x64/
+
+      - name: Download Linux x64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-linux-x64.so
+          path: build/jniLibs/linux-x64/
+
+      - name: Download Windows x64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: boks2d-windows-x64.dll
+          path: build/jniLibs/windows-x64/
+
+      # Download Android natives
+      - name: Download Android arm64-v8a native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-arm64-v8a.so
+          path: build/androidJniLibs/arm64-v8a/
+
+      - name: Download Android armeabi-v7a native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-armeabi-v7a.so
+          path: build/androidJniLibs/armeabi-v7a/
+
+      - name: Download Android x86_64 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-x86_64.so
+          path: build/androidJniLibs/x86_64/
+
+      - name: Download Android x86 native
+        uses: actions/download-artifact@v4
+        with:
+          name: libboks2d-android-x86.so
+          path: build/androidJniLibs/x86/
+
+      - name: Import GPG key
+        uses: crazy-max/ghaction-import-gpg@v6
+        with:
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          passphrase: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Publish to Maven Central
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.OSSRH_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.OSSRH_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyId: ${{ secrets.GPG_KEY_ID }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.GPG_PRIVATE_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+
+          ./gradlew publishToMavenCentral \
+            -Pversion=$VERSION \
+            -x buildJniMacosArm64 -x buildJniMacosX64 \
+            -x buildJniLinuxX64 -x buildJniWindowsX64 \
+            -x buildJniAndroid \
+            --no-daemon

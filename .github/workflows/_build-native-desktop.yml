@@ -1,0 +1,55 @@
+name: Build Desktop Native Libraries
+
+on:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: [self-hosted, macOS]
+            task: buildJniMacosArm64
+            platform: macos-arm64
+            artifact_name: libboks2d-macos-arm64.dylib
+          - os: [self-hosted, macOS]
+            task: buildJniMacosX64
+            platform: macos-x64
+            artifact_name: libboks2d-macos-x64.dylib
+          - os: ubuntu-latest
+            task: buildJniLinuxX64
+            platform: linux-x64
+            artifact_name: libboks2d-linux-x64.so
+          - os: windows-latest
+            task: buildJniWindowsX64
+            platform: windows-x64
+            artifact_name: boks2d-windows-x64.dll
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build native library
+        run: ./gradlew ${{ matrix.task }} --no-daemon
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: build/jniLibs/${{ matrix.platform }}/
+          if-no-files-found: error
+          retention-days: 1

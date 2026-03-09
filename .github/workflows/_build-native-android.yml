@@ -1,0 +1,51 @@
+name: Build Android Native Libraries
+
+on:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - abi: arm64-v8a
+            task: buildJniAndroidArm64v8a
+            artifact_name: libboks2d-android-arm64-v8a.so
+          - abi: armeabi-v7a
+            task: buildJniAndroidArmeabiv7a
+            artifact_name: libboks2d-android-armeabi-v7a.so
+          - abi: x86_64
+            task: buildJniAndroidX86_64
+            artifact_name: libboks2d-android-x86_64.so
+          - abi: x86
+            task: buildJniAndroidX86
+            artifact_name: libboks2d-android-x86.so
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build native library
+        run: ./gradlew ${{ matrix.task }} --no-daemon
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: build/androidJniLibs/${{ matrix.abi }}/
+          if-no-files-found: error
+          retention-days: 1
