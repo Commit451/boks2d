@@ -25,7 +25,7 @@ const val B2_MAX_POLYGON_VERTICES = 8
  * Positions greater than about 16km will have precision problems,
  * so 100km as a limit should be fine in all cases.
  */
-const val B2_HUGE = 100_000f
+const val B2_HUGE = 100000f
 
 /** Single-precision floating point epsilon, used as a minimum threshold for normalization. */
 const val B2_FLT_EPSILON = 1.192092896e-7f
