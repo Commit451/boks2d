@@ -462,6 +462,9 @@ mavenPublishing {
 
         developers {
             developer {
+                id.set("joaomcl")
+                name.set("João Marcos Câmara de Lima")
+                email.set("jo@omcl.fyi")
                 url.set("https://github.com/joaomcl")
             }
         }
