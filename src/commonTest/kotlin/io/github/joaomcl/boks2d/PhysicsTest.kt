@@ -13,10 +13,9 @@ class PhysicsTest {
 
     @Test
     fun testHelloWorld() {
-        // Criar mundo com gravidade (equivalente ao HelloWorld do Box2D)
         val world = World(WorldDef(gravity = Vec2(0f, -10f)))
 
-        // Ground estático em y = -10, altura 10 (topo em y = 0)
+        // Static ground at y=-10, half-height 10 (top surface at y=0)
         val ground = world.createBody(
             BodyDef(
                 type = BodyType.Static,
@@ -25,7 +24,6 @@ class PhysicsTest {
         )
         ground.createPolygonShape(ShapeDef(), Polygon.makeBox(50f, 10f))
 
-        // Caixa dinâmica em y = 4
         val box = world.createBody(
             BodyDef(
                 type = BodyType.Dynamic,
@@ -37,13 +35,11 @@ class PhysicsTest {
             Polygon.makeBox(1f, 1f)
         )
 
-        // Simular 90 steps (1.5 segundos)
         repeat(90) {
             world.step(1f / 60f, 4)
         }
 
-        // Verificar posição final (caixa deve repousar sobre o ground)
-        // Ground topo em y=0, caixa altura 1, então centro em y=1
+        // Ground top at y=0, box half-height 1 → center rests at y=1
         val pos = box.position
         assertEquals(0f, pos.x, 0.01f)
         assertEquals(1f, pos.y, 0.01f)

@@ -5,6 +5,7 @@ import io.github.joaomcl.boks2d.math.Rot
 import io.github.joaomcl.boks2d.math.Transform
 import io.github.joaomcl.boks2d.math.Vec2
 import io.github.joaomcl.boks2d.shapes.*
+import kotlin.math.PI
 import kotlin.test.*
 
 class BodyTest {
@@ -31,7 +32,6 @@ class BodyTest {
         world.destroy()
     }
 
-    // Tipos de body
     @Test
     fun testBodyType() {
         assertEquals(BodyType.Dynamic, body.type)
@@ -41,7 +41,6 @@ class BodyTest {
         assertEquals(BodyType.Kinematic, kinematicBody.type)
     }
 
-    // Posição e rotação
     @Test
     fun testPosition() {
         assertEquals(1f, body.position.x, 0.001f)
@@ -51,15 +50,21 @@ class BodyTest {
     @Test
     fun testRotation() {
         val rot = body.rotation
-        assertNotNull(rot)
+        // Body was created with Rot.fromAngle(0.5f)
+        assertEquals(kotlin.math.cos(0.5f), rot.cos, 0.01f)
+        assertEquals(kotlin.math.sin(0.5f), rot.sin, 0.01f)
     }
 
     @Test
     fun testTransformGetSet() {
         val t = body.transform
-        assertNotNull(t)
+        // Initial transform should match setup values: position (1, 2)
+        assertEquals(1f, t.position.x, 0.001f)
+        assertEquals(2f, t.position.y, 0.001f)
         body.transform = Transform(Vec2(5f, 6f), Rot.fromAngle(1f))
         assertEquals(5f, body.position.x, 0.001f)
+        assertEquals(6f, body.position.y, 0.001f)
+        assertEquals(1f, body.rotation.angle, 0.01f)
     }
 
     @Test
@@ -68,12 +73,14 @@ class BodyTest {
         assertEquals(0.5f, angle, 0.01f)
     }
 
-    // Velocidades
     @Test
     fun testLinearVelocityGetSet() {
         assertEquals(3f, body.linearVelocity.x, 0.001f)
+        assertEquals(4f, body.linearVelocity.y, 0.001f)
         body.linearVelocity = Vec2(10f, 20f)
+        // Both components must be verified — previously only x was checked
         assertEquals(10f, body.linearVelocity.x, 0.001f)
+        assertEquals(20f, body.linearVelocity.y, 0.001f)
     }
 
     @Test
@@ -83,24 +90,26 @@ class BodyTest {
         assertEquals(3f, body.angularVelocity, 0.001f)
     }
 
-    // Propriedades de massa
     @Test
     fun testMass() {
-        assertTrue(body.mass > 0f)
+        // Circle radius=1, density=1 → mass = π * r² * density = π
+        assertEquals(PI.toFloat(), body.mass, 0.1f)
     }
 
     @Test
     fun testInertia() {
-        assertTrue(body.inertia > 0f)
+        // Solid disk: I = 0.5 * m * r² = 0.5 * π * 1² = π/2
+        assertEquals(PI.toFloat() / 2, body.inertia, 0.1f)
     }
 
     @Test
     fun testWorldCenter() {
         val center = body.worldCenter
-        assertNotNull(center)
+        // Circle shape at local origin → world center matches body position (1, 2)
+        assertEquals(1f, center.x, 0.01f)
+        assertEquals(2f, center.y, 0.01f)
     }
 
-    // Estado
     @Test
     fun testIsAwakeGetSet() {
         assertTrue(body.isAwake)
@@ -126,24 +135,30 @@ class BodyTest {
         assertEquals(0.5f, body.gravityScale, 0.001f)
     }
 
-    // AABB
     @Test
     fun testBodyAABB() {
         val aabb = body.aabb
-        assertTrue(aabb.upperBound.x > aabb.lowerBound.x)
+        // Circle radius 1 at body position (1, 2) → AABB approximately [0,1] to [2,3]
+        assertEquals(0f, aabb.lowerBound.x, 0.1f)
+        assertEquals(1f, aabb.lowerBound.y, 0.1f)
+        assertEquals(2f, aabb.upperBound.x, 0.1f)
+        assertEquals(3f, aabb.upperBound.y, 0.1f)
     }
 
-    // Forças e impulsos
     @Test
     fun testApplyForce() {
+        val velXBefore = body.linearVelocity.x
         body.applyForce(Vec2(100f, 0f), body.position)
         world.step(1f / 60f, 4)
+        assertTrue(body.linearVelocity.x > velXBefore, "Applied force should increase x-velocity")
     }
 
     @Test
     fun testApplyForceToCenter() {
+        val velXBefore = body.linearVelocity.x
         body.applyForceToCenter(Vec2(100f, 0f))
         world.step(1f / 60f, 4)
+        assertTrue(body.linearVelocity.x > velXBefore, "Applied force should increase x-velocity")
     }
 
     @Test
@@ -162,8 +177,10 @@ class BodyTest {
 
     @Test
     fun testApplyTorque() {
+        val angVelBefore = body.angularVelocity
         body.applyTorque(50f)
         world.step(1f / 60f, 4)
+        assertTrue(body.angularVelocity > angVelBefore, "Applied torque should increase angular velocity")
     }
 
     @Test
@@ -173,42 +190,36 @@ class BodyTest {
         assertTrue(body.angularVelocity > velBefore)
     }
 
-    // Criação de shapes (4 tipos)
     @Test
     fun testCreateCircleShape() {
         val newBody = world.createBody(BodyDef(type = BodyType.Dynamic))
         val shape = newBody.createCircleShape(ShapeDef(), Circle(Vec2.Zero, 1f))
-        assertNotNull(shape)
+        assertTrue(shape.isValid)
+        assertEquals(ShapeType.Circle, shape.type)
     }
 
     @Test
     fun testCreateCapsuleShape() {
         val newBody = world.createBody(BodyDef(type = BodyType.Dynamic))
         val shape = newBody.createCapsuleShape(ShapeDef(), Capsule(Vec2(-1f, 0f), Vec2(1f, 0f), 0.5f))
-        assertNotNull(shape)
+        assertTrue(shape.isValid)
+        assertEquals(ShapeType.Capsule, shape.type)
     }
 
     @Test
     fun testCreatePolygonShape() {
         val newBody = world.createBody(BodyDef(type = BodyType.Dynamic))
         val shape = newBody.createPolygonShape(ShapeDef(), Polygon.makeBox(1f, 1f))
-        assertNotNull(shape)
+        assertTrue(shape.isValid)
+        assertEquals(ShapeType.Polygon, shape.type)
     }
 
     @Test
     fun testCreateSegmentShape() {
         val newBody = world.createBody(BodyDef(type = BodyType.Dynamic))
         val shape = newBody.createSegmentShape(ShapeDef(), Segment(Vec2(0f, -1f), Vec2(0f, 1f)))
-        assertNotNull(shape)
-    }
-
-    // ========================================================================
-    // New API tests
-    // ========================================================================
-
-    @Test
-    fun testIsValid() {
-        assertTrue(body.isValid)
+        assertTrue(shape.isValid)
+        assertEquals(ShapeType.Segment, shape.type)
     }
 
     @Test
@@ -232,7 +243,9 @@ class BodyTest {
     @Test
     fun testLocalCenterOfMass() {
         val localCenter = body.localCenterOfMass
-        assertNotNull(localCenter)
+        // Circle shape at local origin → local center of mass is (0, 0)
+        assertEquals(0f, localCenter.x, 0.01f)
+        assertEquals(0f, localCenter.y, 0.01f)
     }
 
     @Test
@@ -264,7 +277,7 @@ class BodyTest {
     @Test
     fun testSleepThresholdGetSet() {
         val initial = body.sleepThreshold
-        assertTrue(initial >= 0f)
+        assertEquals(0.05f, initial, 0.001f)
         body.sleepThreshold = 0.1f
         assertEquals(0.1f, body.sleepThreshold, 0.001f)
     }
@@ -307,28 +320,46 @@ class BodyTest {
 
     @Test
     fun testEnableContactEvents() {
-        // Just verify it does not crash
         body.enableContactEvents(true)
+        val ground = world.createBody(BodyDef(type = BodyType.Static))
+        ground.createPolygonShape(ShapeDef(enableContactEvents = true), Polygon.makeBox(10f, 1f))
+        var contactReceived = false
+        repeat(120) {
+            world.step(1f / 60f, 4)
+            if (world.getContactEvents().beginEvents.isNotEmpty()) contactReceived = true
+        }
+        assertTrue(contactReceived, "Contact events should be received when body hits ground")
         body.enableContactEvents(false)
     }
 
     @Test
     fun testEnableHitEvents() {
-        // Just verify it does not crash
         body.enableHitEvents(true)
+        val ground = world.createBody(BodyDef(type = BodyType.Static))
+        ground.createPolygonShape(ShapeDef(enableHitEvents = true), Polygon.makeBox(10f, 1f))
+        var hitReceived = false
+        repeat(120) {
+            world.step(1f / 60f, 4)
+            if (world.getContactEvents().hitEvents.isNotEmpty()) hitReceived = true
+        }
+        assertTrue(hitReceived, "Hit events should be received when body impacts ground")
         body.enableHitEvents(false)
     }
 
     @Test
     fun testGetLocalPointVelocity() {
         val vel = body.getLocalPointVelocity(Vec2.Zero)
-        assertNotNull(vel)
+        // Local origin (body center) → velocity equals linear velocity (no rotational contribution)
+        assertEquals(3f, vel.x, 0.01f)
+        assertEquals(4f, vel.y, 0.01f)
     }
 
     @Test
     fun testGetWorldPointVelocity() {
         val vel = body.getWorldPointVelocity(body.position)
-        assertNotNull(vel)
+        // At the body's center of mass → velocity equals linear velocity
+        assertEquals(3f, vel.x, 0.01f)
+        assertEquals(4f, vel.y, 0.01f)
     }
 
     @Test
@@ -348,8 +379,8 @@ class BodyTest {
         body.setMassData(MassData(mass = 99f, center = Vec2.Zero, rotationalInertia = 99f))
         assertEquals(99f, body.getMassData().mass, 0.001f)
         body.applyMassFromShapes()
-        // Mass should now be recalculated from the circle shape, not 99
-        assertTrue(body.getMassData().mass < 99f)
+        // Mass should now be recalculated from the circle shape: π * r² * density = π
+        assertEquals(PI.toFloat(), body.getMassData().mass, 0.1f)
     }
 
     @Test
@@ -362,6 +393,7 @@ class BodyTest {
         val shapes = body.getShapes()
         assertEquals(1, shapes.size)
         assertTrue(shapes[0].isValid)
+        assertEquals(ShapeType.Circle, shapes[0].type)
     }
 
     @Test
@@ -377,18 +409,17 @@ class BodyTest {
 
     @Test
     fun testContactCount() {
-        assertTrue(body.contactCount >= 0)
+        assertEquals(0, body.contactCount)
     }
 
     @Test
     fun testGetContactData() {
         val contacts = body.getContactData()
-        assertNotNull(contacts)
+        // Body is not touching anything in isolation
+        assertTrue(contacts.isEmpty())
     }
 
-    // ========================================================================
     // Additional API tests
-    // ========================================================================
 
     @Test
     fun testNameGetSet() {
@@ -425,8 +456,11 @@ class BodyTest {
         kinematicBody.setTargetTransform(target, 1f / 60f)
 
         world.step(1f / 60f, 4)
-        // Body should move toward target
-        assertTrue(kinematicBody.position.x > 0f || kinematicBody.position.y > 0f)
+        // setTargetTransform sets velocity to cover the full distance in exactly one time step,
+        // so after one step the body must be at the target position.
+        // "> 1f" would pass even if the function was nearly broken and moved only slightly.
+        assertEquals(5f, kinematicBody.position.x, 0.5f, "Kinematic body should reach target x after one step")
+        assertEquals(5f, kinematicBody.position.y, 0.5f, "Kinematic body should reach target y after one step")
     }
 
     @Test
@@ -446,7 +480,7 @@ class BodyTest {
                 isLoop = false
             )
         )
-        assertNotNull(chain)
+        // Chain is non-nullable; isValid + segmentCount are the real assertions.
         assertTrue(chain.isValid)
         assertEquals(2, chain.segmentCount)
     }
@@ -465,7 +499,7 @@ class BodyTest {
                 isLoop = true
             )
         )
-        assertNotNull(chain)
+        // Chain is non-nullable; isValid + segmentCount are the real assertions.
         assertTrue(chain.isValid)
         assertEquals(4, chain.segmentCount) // Loop closes back
     }
@@ -473,7 +507,8 @@ class BodyTest {
     @Test
     fun testWorld() {
         val bodyWorld = body.world
-        assertNotNull(bodyWorld)
         assertTrue(bodyWorld.isValid)
+        // Verify it's the same world by checking the gravity set in setup
+        assertEquals(-10f, bodyWorld.gravity.y, 0.001f)
     }
 }

@@ -76,9 +76,7 @@ expect class Joint {
      */
     fun setConstraintTuning(hertz: Float, dampingRatio: Float)
 
-    // ========================================================================
     // Distance Joint functions
-    // ========================================================================
 
     /** Set the rest length of a distance joint. */
     fun distanceJointSetLength(length: Float)
@@ -143,9 +141,7 @@ expect class Joint {
     /** Get the distance joint current motor force, usually in Newtons. */
     fun distanceJointGetMotorForce(): Float
 
-    // ========================================================================
     // Revolute Joint functions
-    // ========================================================================
 
     /** Enable/disable the revolute joint spring. */
     fun revoluteJointEnableSpring(enabled: Boolean)
@@ -210,9 +206,7 @@ expect class Joint {
     /** Get the revolute joint maximum motor torque, usually in Newton-meters. */
     fun revoluteJointGetMaxMotorTorque(): Float
 
-    // ========================================================================
     // Prismatic Joint functions
-    // ========================================================================
 
     /** Enable/disable the prismatic joint spring. */
     fun prismaticJointEnableSpring(enabled: Boolean)
@@ -280,9 +274,7 @@ expect class Joint {
     /** Get the current prismatic joint speed. */
     fun prismaticJointGetSpeed(): Float
 
-    // ========================================================================
     // Weld Joint functions
-    // ========================================================================
 
     /** Set the weld joint linear stiffness in Hertz. 0 is rigid. */
     fun weldJointSetLinearHertz(hertz: Float)
@@ -308,9 +300,7 @@ expect class Joint {
     /** Get the weld joint angular damping ratio (dimensionless). */
     fun weldJointGetAngularDampingRatio(): Float
 
-    // ========================================================================
     // Motor Joint functions
-    // ========================================================================
 
     /** Set the motor joint linear offset target. */
     fun motorJointSetLinearOffset(offset: Vec2)
@@ -342,9 +332,7 @@ expect class Joint {
     /** Get the motor joint correction factor, usually in [0, 1]. */
     fun motorJointGetCorrectionFactor(): Float
 
-    // ========================================================================
     // Mouse Joint functions
-    // ========================================================================
 
     /** Set the mouse joint target. */
     fun mouseJointSetTarget(target: Vec2)
@@ -370,9 +358,7 @@ expect class Joint {
     /** Get the mouse joint maximum force, usually in Newtons. */
     fun mouseJointGetMaxForce(): Float
 
-    // ========================================================================
     // Wheel Joint functions
-    // ========================================================================
 
     /** Enable/disable the wheel joint spring. */
     fun wheelJointEnableSpring(enabled: Boolean)

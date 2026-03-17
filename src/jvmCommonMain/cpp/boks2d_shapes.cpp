@@ -6,9 +6,7 @@
 
 extern "C" {
 
-// ============================================================================
 // Shape functions
-// ============================================================================
 
 JNIEXPORT jboolean JNICALL
 Java_io_github_joaomcl_boks2d_shapes_Shape_nativeIsValid(
@@ -96,9 +94,7 @@ Java_io_github_joaomcl_boks2d_shapes_Shape_nativeTestPoint(
     return b2Shape_TestPoint(shapeId, {x, y});
 }
 
-// ============================================================================
 // Additional Shape functions (filter, AABB)
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_shapes_Shape_nativeGetFilter(
@@ -141,10 +137,6 @@ Java_io_github_joaomcl_boks2d_shapes_Shape_nativeGetAABB(
     jfloat buf[4] = { aabb.lowerBound.x, aabb.lowerBound.y, aabb.upperBound.x, aabb.upperBound.y };
     env->SetFloatArrayRegion(result, 0, 4, buf);
 }
-
-// ============================================================================
-// New Shape functions
-// ============================================================================
 
 JNIEXPORT jint JNICALL
 Java_io_github_joaomcl_boks2d_shapes_Shape_nativeGetType(
@@ -474,9 +466,7 @@ Java_io_github_joaomcl_boks2d_shapes_Shape_nativeGetSensorOverlaps(
     return count;
 }
 
-// ============================================================================
 // Additional Shape functions (world, userData, material, surfaceMaterial, etc.)
-// ============================================================================
 
 JNIEXPORT jint JNICALL
 Java_io_github_joaomcl_boks2d_shapes_Shape_nativeGetWorld(
@@ -609,9 +599,7 @@ Java_io_github_joaomcl_boks2d_shapes_Shape_nativeGetMassData(
     env->SetFloatArrayRegion(result, 0, 4, buf);
 }
 
-// ============================================================================
 // Chain functions
-// ============================================================================
 
 JNIEXPORT jboolean JNICALL
 Java_io_github_joaomcl_boks2d_shapes_Chain_nativeIsValid(
@@ -701,9 +689,7 @@ Java_io_github_joaomcl_boks2d_shapes_Chain_nativeDestroy(
     b2DestroyChain(chainId);
 }
 
-// ============================================================================
 // Chain getters (friction, restitution, material)
-// ============================================================================
 
 JNIEXPORT jfloat JNICALL
 Java_io_github_joaomcl_boks2d_shapes_Chain_nativeGetFriction(

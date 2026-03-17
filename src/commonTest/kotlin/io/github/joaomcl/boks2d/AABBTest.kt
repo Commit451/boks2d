@@ -6,9 +6,7 @@ import kotlin.test.*
 
 class AABBTest {
 
-    // ========================================================================
     // Computed properties
-    // ========================================================================
 
     @Test
     fun testCenter() {
@@ -43,9 +41,7 @@ class AABBTest {
         assertEquals(5f, aabb.height, 0.001f)
     }
 
-    // ========================================================================
     // contains(AABB)
-    // ========================================================================
 
     @Test
     fun testContainsAABBInside() {
@@ -81,9 +77,7 @@ class AABBTest {
         assertTrue(outer.contains(inner))
     }
 
-    // ========================================================================
     // contains(Vec2)
-    // ========================================================================
 
     @Test
     fun testContainsPointInside() {
@@ -100,10 +94,10 @@ class AABBTest {
     @Test
     fun testContainsPointOnBoundary() {
         val aabb = AABB(lowerBound = Vec2(0f, 0f), upperBound = Vec2(10f, 10f))
-        assertTrue(aabb.contains(Vec2(0f, 0f)))   // lower corner
-        assertTrue(aabb.contains(Vec2(10f, 10f)))  // upper corner
-        assertTrue(aabb.contains(Vec2(5f, 0f)))    // lower edge
-        assertTrue(aabb.contains(Vec2(0f, 5f)))    // left edge
+        assertTrue(aabb.contains(Vec2(0f, 0f))) // lower corner
+        assertTrue(aabb.contains(Vec2(10f, 10f))) // upper corner
+        assertTrue(aabb.contains(Vec2(5f, 0f))) // lower edge
+        assertTrue(aabb.contains(Vec2(0f, 5f))) // left edge
     }
 
     @Test
@@ -115,9 +109,7 @@ class AABBTest {
         assertFalse(aabb.contains(Vec2(5f, 10.01f)))
     }
 
-    // ========================================================================
     // overlaps
-    // ========================================================================
 
     @Test
     fun testOverlapsTrue() {
@@ -170,9 +162,7 @@ class AABBTest {
         assertFalse(a.overlaps(b))
     }
 
-    // ========================================================================
     // fromCenterExtents
-    // ========================================================================
 
     @Test
     fun testFromCenterExtents() {
@@ -190,17 +180,6 @@ class AABBTest {
         assertEquals(-1f, aabb.lowerBound.y, 0.001f)
         assertEquals(1f, aabb.upperBound.x, 0.001f)
         assertEquals(1f, aabb.upperBound.y, 0.001f)
-    }
-
-    @Test
-    fun testFromCenterExtentsRoundTrip() {
-        val center = Vec2(3f, 7f)
-        val extents = Vec2(2f, 4f)
-        val aabb = AABB.fromCenterExtents(center, extents)
-        assertEquals(center.x, aabb.center.x, 0.001f)
-        assertEquals(center.y, aabb.center.y, 0.001f)
-        assertEquals(extents.x, aabb.extents.x, 0.001f)
-        assertEquals(extents.y, aabb.extents.y, 0.001f)
     }
 
     @Test

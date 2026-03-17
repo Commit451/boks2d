@@ -4,6 +4,7 @@ import io.github.joaomcl.boks2d.collision.CastOutput
 import io.github.joaomcl.boks2d.core.*
 import io.github.joaomcl.boks2d.math.Vec2
 import io.github.joaomcl.boks2d.shapes.*
+import kotlin.math.PI
 import kotlin.test.*
 
 class ShapeTest {
@@ -14,6 +15,7 @@ class ShapeTest {
     @BeforeTest
     fun setup() {
         world = World(WorldDef())
+        world.userData = 99L
         body = world.createBody(BodyDef(type = BodyType.Dynamic))
         shape = body.createCircleShape(
             ShapeDef(density = 1f, friction = 0.6f, restitution = 0.3f),
@@ -26,7 +28,6 @@ class ShapeTest {
         world.destroy()
     }
 
-    // Validação
     @Test
     fun testIsValid() {
         assertTrue(shape.isValid)
@@ -45,7 +46,6 @@ class ShapeTest {
         assertFalse(localShape.isValid)
     }
 
-    // Propriedade sensor
     @Test
     fun testIsSensor() {
         assertFalse(shape.isSensor)
@@ -56,7 +56,6 @@ class ShapeTest {
         assertTrue(sensorShape.isSensor)
     }
 
-    // Densidade
     @Test
     fun testDensityGetSet() {
         assertEquals(1f, shape.density, 0.001f)
@@ -71,7 +70,6 @@ class ShapeTest {
         assertTrue(body.mass > massBefore)
     }
 
-    // Fricção
     @Test
     fun testFrictionGetSet() {
         assertEquals(0.6f, shape.friction, 0.001f)
@@ -79,7 +77,6 @@ class ShapeTest {
         assertEquals(0.9f, shape.friction, 0.001f)
     }
 
-    // Restituição
     @Test
     fun testRestitutionGetSet() {
         assertEquals(0.3f, shape.restitution, 0.001f)
@@ -87,33 +84,34 @@ class ShapeTest {
         assertEquals(0.8f, shape.restitution, 0.001f)
     }
 
-    // Filtro de colisão
     @Test
     fun testFilterGetSet() {
         val filter = shape.filter
-        assertNotNull(filter)
         shape.filter = Filter(categoryBits = 0x0002u, maskBits = 0x0004u, groupIndex = 1)
         assertEquals(0x0002u, shape.filter.categoryBits)
+        assertEquals(0x0004u, shape.filter.maskBits)
+        assertEquals(1, shape.filter.groupIndex)
+        // Original filter was the default
+        assertEquals(Filter.Default.categoryBits, filter.categoryBits)
     }
 
-    // Teste de ponto
     @Test
     fun testTestPoint() {
         assertTrue(shape.testPoint(Vec2(0.5f, 0f)))
         assertFalse(shape.testPoint(Vec2(5f, 0f)))
     }
 
-    // AABB do shape
     @Test
     fun testShapeAABB() {
         val aabb = shape.aabb
         assertTrue(aabb.upperBound.x > aabb.lowerBound.x)
         assertTrue(aabb.upperBound.y > aabb.lowerBound.y)
+        // Unit circle at origin → AABB approximately [-1,-1] to [1,1]
+        assertEquals(-1f, aabb.lowerBound.x, 0.1f)
+        assertEquals(-1f, aabb.lowerBound.y, 0.1f)
+        assertEquals(1f, aabb.upperBound.x, 0.1f)
+        assertEquals(1f, aabb.upperBound.y, 0.1f)
     }
-
-    // ========================================================================
-    // New API tests
-    // ========================================================================
 
     @Test
     fun testShapeType() {
@@ -124,6 +122,9 @@ class ShapeTest {
     fun testShapeBody() {
         val shapeBody = shape.body
         assertTrue(shapeBody.isValid)
+        // Shape was created on the Dynamic body in setup — verify type and shape count
+        assertEquals(BodyType.Dynamic, shapeBody.type)
+        assertEquals(1, shapeBody.shapeCount)
     }
 
     @Test
@@ -184,6 +185,8 @@ class ShapeTest {
     fun testGetCircle() {
         val circle = shape.getCircle()
         assertEquals(1f, circle.radius, 0.001f)
+        assertEquals(0f, circle.center.x, 0.001f)
+        assertEquals(0f, circle.center.y, 0.001f)
     }
 
     @Test
@@ -203,15 +206,20 @@ class ShapeTest {
         val polyShape = polyBody.createPolygonShape(ShapeDef(density = 1f), polygon)
         assertEquals(ShapeType.Polygon, polyShape.type)
         val retrieved = polyShape.getPolygon()
-        assertNotNull(retrieved)
-        assertTrue(retrieved.vertices.size >= 3)
+        // Polygon is non-nullable; vertices are the real assertions.
+        // makeBox produces exactly 4 vertices
+        assertEquals(4, retrieved.vertices.size)
+        // makeBox(1f,1f) has half-extents 1: all vertices in [-1,1]×[-1,1]
+        assertTrue(retrieved.vertices.all { it.x in -1f..1f && it.y in -1f..1f })
 
         // Set a new polygon
         val newPolygon = Polygon.makeBox(2f, 2f)
         polyShape.setPolygon(newPolygon)
         val updated = polyShape.getPolygon()
-        assertNotNull(updated)
-        assertTrue(updated.vertices.size >= 3)
+        // Polygon is non-nullable; vertices are the real assertions.
+        assertEquals(4, updated.vertices.size)
+        // makeBox(2f,2f) has half-extents 2: all vertices in [-2,2]×[-2,2]
+        assertTrue(updated.vertices.all { it.x in -2f..2f && it.y in -2f..2f })
     }
 
     @Test
@@ -222,12 +230,20 @@ class ShapeTest {
         assertEquals(ShapeType.Capsule, capShape.type)
         val retrieved = capShape.getCapsule()
         assertEquals(0.5f, retrieved.radius, 0.001f)
+        assertEquals(-1f, retrieved.center1.x, 0.001f)
+        assertEquals(0f, retrieved.center1.y, 0.001f)
+        assertEquals(1f, retrieved.center2.x, 0.001f)
+        assertEquals(0f, retrieved.center2.y, 0.001f)
 
         // Set a new capsule
         val newCapsule = Capsule(Vec2(0f, -2f), Vec2(0f, 2f), 1f)
         capShape.setCapsule(newCapsule)
         val updated = capShape.getCapsule()
         assertEquals(1f, updated.radius, 0.001f)
+        assertEquals(0f, updated.center1.x, 0.001f)
+        assertEquals(-2f, updated.center1.y, 0.001f)
+        assertEquals(0f, updated.center2.x, 0.001f)
+        assertEquals(2f, updated.center2.y, 0.001f)
     }
 
     @Test
@@ -252,51 +268,47 @@ class ShapeTest {
     fun testRayCast() {
         // Cast a ray from left toward the circle at the origin
         val result: CastOutput = shape.rayCast(Vec2(-5f, 0f), Vec2(10f, 0f))
-        assertNotNull(result)
         assertTrue(result.hit)
         assertTrue(result.fraction in 0f..1f)
     }
 
     @Test
     fun testGetClosestPoint() {
-        val closest = shape.getClosestPoint(Vec2(5f, 0f))
-        assertNotNull(closest)
         // The closest point on a unit circle at origin to (5,0) should be near (1,0)
-        assertEquals(1f, closest.x, 0.1f)
-        assertEquals(0f, closest.y, 0.1f)
+        val closest = shape.getClosestPoint(Vec2(5f, 0f))
+        assertEquals(1f, closest.x, 0.001f)
+        assertEquals(0f, closest.y, 0.001f)
     }
 
     @Test
     fun testShapeContactCount() {
-        assertTrue(shape.contactCount >= 0)
+        assertEquals(0, shape.contactCount)
     }
 
     @Test
     fun testShapeGetContactData() {
         val contacts = shape.getContactData()
-        assertNotNull(contacts)
+        assertTrue(contacts.isEmpty())
     }
 
     @Test
     fun testSensorCount() {
-        assertTrue(shape.sensorCount >= 0)
+        assertEquals(0, shape.sensorCount)
     }
 
     @Test
     fun testGetSensorOverlaps() {
         val overlaps = shape.getSensorOverlaps()
-        assertNotNull(overlaps)
+        assertTrue(overlaps.isEmpty())
     }
 
-    // ========================================================================
     // Additional API tests
-    // ========================================================================
 
     @Test
     fun testWorld() {
         val shapeWorld = shape.world
-        assertNotNull(shapeWorld)
         assertTrue(shapeWorld.isValid)
+        assertEquals(99L, shapeWorld.userData)
     }
 
     @Test
@@ -328,7 +340,10 @@ class ShapeTest {
     @Test
     fun testSurfaceMaterialGetSet() {
         val initial = shape.surfaceMaterial
-        assertNotNull(initial)
+        // Default SurfaceMaterial: friction=0.6, rollingResistance=0, tangentSpeed=0
+        assertEquals(0.6f, initial.friction, 0.001f)
+        assertEquals(0f, initial.rollingResistance, 0.001f)
+        assertEquals(0f, initial.tangentSpeed, 0.001f)
 
         val newMaterial = SurfaceMaterial(
             friction = 0.8f,
@@ -341,6 +356,8 @@ class ShapeTest {
         val retrieved = shape.surfaceMaterial
         assertEquals(0.8f, retrieved.friction, 0.001f)
         assertEquals(0.5f, retrieved.restitution, 0.001f)
+        assertEquals(0.1f, retrieved.rollingResistance, 0.001f)
+        assertEquals(2f, retrieved.tangentSpeed, 0.001f)
     }
 
     @Test
@@ -354,13 +371,19 @@ class ShapeTest {
                 isLoop = false
             )
         )
+        // 4 points non-loop → segment count = n - 3 = 1
         val segments = chain.getSegments()
-        assertTrue(segments.isNotEmpty())
+        assertEquals(1, segments.size)
 
         // Each segment should be able to return its chain segment data
         val firstSegment = segments[0]
         val chainSegment = firstSegment.getChainSegment()
-        assertNotNull(chainSegment)
+        // ChainSegment is non-nullable; verify the segment endpoints lie within the chain's point range.
+        // Chain runs (0,0)→(1,0)→(2,0)→(3,0); the one segment should be within that range.
+        assertTrue(chainSegment.segment.point1.x in 0f..3f, "Segment point1.x should be within chain range")
+        assertTrue(chainSegment.segment.point2.x in 0f..3f, "Segment point2.x should be within chain range")
+        assertEquals(0f, chainSegment.segment.point1.y, 0.001f)
+        assertEquals(0f, chainSegment.segment.point2.y, 0.001f)
     }
 
     @Test
@@ -374,13 +397,15 @@ class ShapeTest {
                 isLoop = false
             )
         )
+        // 4 points non-loop → segment count = n - 3 = 1
         val segments = chain.getSegments()
-        assertTrue(segments.isNotEmpty())
+        assertEquals(1, segments.size)
 
         // Each segment should have a parent chain
         val parentChain = segments[0].getParentChain()
         assertNotNull(parentChain)
         assertTrue(parentChain.isValid)
+        assertEquals(1, parentChain.segmentCount)
     }
 
     @Test
@@ -393,9 +418,10 @@ class ShapeTest {
     @Test
     fun testGetMassData() {
         val massData = shape.getMassData()
-        assertNotNull(massData)
-        assertTrue(massData.mass > 0f) // Circle with density 1.0
-        assertTrue(massData.rotationalInertia > 0f)
+        // Circle radius=1, density=1 → mass = π * r² * density = π
+        assertEquals(PI.toFloat(), massData.mass, 0.1f)
+        // Solid disk: I = 0.5 * m * r² = 0.5 * π ≈ 1.5708
+        assertEquals(PI.toFloat() / 2f, massData.rotationalInertia, 0.1f)
     }
 
     @Test

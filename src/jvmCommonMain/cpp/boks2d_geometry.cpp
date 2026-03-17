@@ -5,155 +5,7 @@
 #include <cstdint>
 #include "boks2d_utils.h"
 
-// ============================================================================
-// Distance functions
-// ============================================================================
-
-extern "C" {
-
-JNIEXPORT void JNICALL
-Java_io_github_joaomcl_boks2d_collision_Distance_nativeSegmentDistance(
-    JNIEnv* env, jclass clazz,
-    jfloat p1x, jfloat p1y, jfloat q1x, jfloat q1y,
-    jfloat p2x, jfloat p2y, jfloat q2x, jfloat q2y,
-    jfloatArray result
-) {
-    b2SegmentDistanceResult r = b2SegmentDistance(
-        {p1x, p1y}, {q1x, q1y},
-        {p2x, p2y}, {q2x, q2y}
-    );
-    jfloat buf[7] = {
-        r.closest1.x, r.closest1.y,
-        r.closest2.x, r.closest2.y,
-        r.fraction1, r.fraction2,
-        r.distanceSquared
-    };
-    env->SetFloatArrayRegion(result, 0, 7, buf);
-}
-
-JNIEXPORT void JNICALL
-Java_io_github_joaomcl_boks2d_collision_Distance_nativeShapeDistance(
-    JNIEnv* env, jclass clazz,
-    jfloatArray proxyAPoints, jint proxyACount, jfloat proxyARadius,
-    jfloatArray proxyBPoints, jint proxyBCount, jfloat proxyBRadius,
-    jfloat transformAX, jfloat transformAY, jfloat transformACos, jfloat transformASin,
-    jfloat transformBX, jfloat transformBY, jfloat transformBCos, jfloat transformBSin,
-    jboolean useRadii,
-    jfloatArray result
-) {
-    b2DistanceInput input = {};
-    fillB2ShapeProxy(input.proxyA, env, proxyAPoints, proxyACount, proxyARadius);
-    fillB2ShapeProxy(input.proxyB, env, proxyBPoints, proxyBCount, proxyBRadius);
-    input.transformA = {{transformAX, transformAY}, {transformACos, transformASin}};
-    input.transformB = {{transformBX, transformBY}, {transformBCos, transformBSin}};
-    input.useRadii = useRadii;
-
-    b2SimplexCache cache = {};
-    cache.count = 0;
-
-    b2DistanceOutput output = b2ShapeDistance(&input, &cache, nullptr, 0);
-
-    jfloat buf[8] = {
-        output.pointA.x, output.pointA.y,
-        output.pointB.x, output.pointB.y,
-        output.normal.x, output.normal.y,
-        output.distance,
-        (jfloat)output.iterations
-    };
-    env->SetFloatArrayRegion(result, 0, 8, buf);
-}
-
-JNIEXPORT void JNICALL
-Java_io_github_joaomcl_boks2d_collision_Distance_nativeShapeCast(
-    JNIEnv* env, jclass clazz,
-    jfloatArray proxyAPoints, jint proxyACount, jfloat proxyARadius,
-    jfloatArray proxyBPoints, jint proxyBCount, jfloat proxyBRadius,
-    jfloat transformAX, jfloat transformAY, jfloat transformACos, jfloat transformASin,
-    jfloat transformBX, jfloat transformBY, jfloat transformBCos, jfloat transformBSin,
-    jfloat translationBX, jfloat translationBY,
-    jfloat maxFraction,
-    jboolean canEncroach,
-    jfloatArray result
-) {
-    b2ShapeCastPairInput input = {};
-    fillB2ShapeProxy(input.proxyA, env, proxyAPoints, proxyACount, proxyARadius);
-    fillB2ShapeProxy(input.proxyB, env, proxyBPoints, proxyBCount, proxyBRadius);
-    input.transformA = {{transformAX, transformAY}, {transformACos, transformASin}};
-    input.transformB = {{transformBX, transformBY}, {transformBCos, transformBSin}};
-    input.translationB = {translationBX, translationBY};
-    input.maxFraction = maxFraction;
-    input.canEncroach = canEncroach;
-
-    b2CastOutput output = b2ShapeCast(&input);
-
-    jfloat buf[6] = {
-        output.normal.x, output.normal.y,
-        output.point.x, output.point.y,
-        output.fraction,
-        output.hit ? 1.0f : 0.0f
-    };
-    env->SetFloatArrayRegion(result, 0, 6, buf);
-}
-
-JNIEXPORT void JNICALL
-Java_io_github_joaomcl_boks2d_collision_Distance_nativeMakeProxy(
-    JNIEnv* env, jclass clazz,
-    jfloatArray points, jint count, jfloat radius,
-    jfloatArray resultPoints, jfloatArray resultInfo
-) {
-    jfloat* pts = env->GetFloatArrayElements(points, nullptr);
-    b2Vec2 vecs[B2_MAX_POLYGON_VERTICES];
-    for (int i = 0; i < count && i < B2_MAX_POLYGON_VERTICES; i++) {
-        vecs[i] = {pts[i * 2], pts[i * 2 + 1]};
-    }
-    env->ReleaseFloatArrayElements(points, pts, JNI_ABORT);
-
-    b2ShapeProxy proxy = b2MakeProxy(vecs, count, radius);
-
-    jfloat resPts[16]; // max 8 vertices * 2
-    for (int i = 0; i < proxy.count && i < 8; i++) {
-        resPts[i * 2] = proxy.points[i].x;
-        resPts[i * 2 + 1] = proxy.points[i].y;
-    }
-    env->SetFloatArrayRegion(resultPoints, 0, proxy.count * 2, resPts);
-
-    jfloat info[2] = {(jfloat)proxy.count, proxy.radius};
-    env->SetFloatArrayRegion(resultInfo, 0, 2, info);
-}
-
-JNIEXPORT void JNICALL
-Java_io_github_joaomcl_boks2d_collision_Distance_nativeMakeOffsetProxy(
-    JNIEnv* env, jclass clazz,
-    jfloatArray points, jint count, jfloat radius,
-    jfloat posX, jfloat posY,
-    jfloat rotCos, jfloat rotSin,
-    jfloatArray resultPoints, jfloatArray resultInfo
-) {
-    jfloat* pts = env->GetFloatArrayElements(points, nullptr);
-    b2Vec2 vecs[B2_MAX_POLYGON_VERTICES];
-    for (int i = 0; i < count && i < B2_MAX_POLYGON_VERTICES; i++) {
-        vecs[i] = {pts[i * 2], pts[i * 2 + 1]};
-    }
-    env->ReleaseFloatArrayElements(points, pts, JNI_ABORT);
-
-    b2ShapeProxy proxy = b2MakeOffsetProxy(vecs, count, radius, {posX, posY}, {rotCos, rotSin});
-
-    jfloat resPts[16];
-    for (int i = 0; i < proxy.count && i < 8; i++) {
-        resPts[i * 2] = proxy.points[i].x;
-        resPts[i * 2 + 1] = proxy.points[i].y;
-    }
-    env->SetFloatArrayRegion(resultPoints, 0, proxy.count * 2, resPts);
-
-    jfloat info[2] = {(jfloat)proxy.count, proxy.radius};
-    env->SetFloatArrayRegion(resultInfo, 0, 2, info);
-}
-
-} // extern "C"
-
-// ============================================================================
-// Geometry functions (local helpers - not exported)
-// ============================================================================
+// Local helpers (shared by Distance and Geometry JNI functions)
 
 // Helper: fill b2Hull from float array
 static void fillHull(b2Hull& hull, JNIEnv* env, jfloatArray points, jint count) {
@@ -248,11 +100,146 @@ static void fillShapeCastInput(b2ShapeCastInput& input, JNIEnv* env,
     input.maxFraction = maxFraction;
 }
 
+// Distance functions
+
 extern "C" {
 
-// ============================================================================
+JNIEXPORT void JNICALL
+Java_io_github_joaomcl_boks2d_collision_Distance_nativeSegmentDistance(
+    JNIEnv* env, jclass clazz,
+    jfloat p1x, jfloat p1y, jfloat q1x, jfloat q1y,
+    jfloat p2x, jfloat p2y, jfloat q2x, jfloat q2y,
+    jfloatArray result
+) {
+    b2SegmentDistanceResult r = b2SegmentDistance(
+        {p1x, p1y}, {q1x, q1y},
+        {p2x, p2y}, {q2x, q2y}
+    );
+    jfloat buf[7] = {
+        r.closest1.x, r.closest1.y,
+        r.closest2.x, r.closest2.y,
+        r.fraction1, r.fraction2,
+        r.distanceSquared
+    };
+    env->SetFloatArrayRegion(result, 0, 7, buf);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_joaomcl_boks2d_collision_Distance_nativeShapeDistance(
+    JNIEnv* env, jclass clazz,
+    jfloatArray proxyAPoints, jint proxyACount, jfloat proxyARadius,
+    jfloatArray proxyBPoints, jint proxyBCount, jfloat proxyBRadius,
+    jfloat transformAX, jfloat transformAY, jfloat transformACos, jfloat transformASin,
+    jfloat transformBX, jfloat transformBY, jfloat transformBCos, jfloat transformBSin,
+    jboolean useRadii,
+    jfloatArray result
+) {
+    b2DistanceInput input = {};
+    fillB2ShapeProxy(input.proxyA, env, proxyAPoints, proxyACount, proxyARadius);
+    fillB2ShapeProxy(input.proxyB, env, proxyBPoints, proxyBCount, proxyBRadius);
+    input.transformA = {{transformAX, transformAY}, {transformACos, transformASin}};
+    input.transformB = {{transformBX, transformBY}, {transformBCos, transformBSin}};
+    input.useRadii = useRadii;
+
+    b2SimplexCache cache = {};
+    cache.count = 0;
+
+    b2DistanceOutput output = b2ShapeDistance(&input, &cache, nullptr, 0);
+
+    jfloat buf[8] = {
+        output.pointA.x, output.pointA.y,
+        output.pointB.x, output.pointB.y,
+        output.normal.x, output.normal.y,
+        output.distance,
+        (jfloat)output.iterations
+    };
+    env->SetFloatArrayRegion(result, 0, 8, buf);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_joaomcl_boks2d_collision_Distance_nativeShapeCast(
+    JNIEnv* env, jclass clazz,
+    jfloatArray proxyAPoints, jint proxyACount, jfloat proxyARadius,
+    jfloatArray proxyBPoints, jint proxyBCount, jfloat proxyBRadius,
+    jfloat transformAX, jfloat transformAY, jfloat transformACos, jfloat transformASin,
+    jfloat transformBX, jfloat transformBY, jfloat transformBCos, jfloat transformBSin,
+    jfloat translationBX, jfloat translationBY,
+    jfloat maxFraction,
+    jboolean canEncroach,
+    jfloatArray result
+) {
+    b2ShapeCastPairInput input = {};
+    fillB2ShapeProxy(input.proxyA, env, proxyAPoints, proxyACount, proxyARadius);
+    fillB2ShapeProxy(input.proxyB, env, proxyBPoints, proxyBCount, proxyBRadius);
+    input.transformA = {{transformAX, transformAY}, {transformACos, transformASin}};
+    input.transformB = {{transformBX, transformBY}, {transformBCos, transformBSin}};
+    input.translationB = {translationBX, translationBY};
+    input.maxFraction = maxFraction;
+    input.canEncroach = canEncroach;
+
+    b2CastOutput output = b2ShapeCast(&input);
+    writeCastOutputResult(env, result, output);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_joaomcl_boks2d_collision_Distance_nativeMakeProxy(
+    JNIEnv* env, jclass clazz,
+    jfloatArray points, jint count, jfloat radius,
+    jfloatArray resultPoints, jfloatArray resultInfo
+) {
+    jfloat* pts = env->GetFloatArrayElements(points, nullptr);
+    b2Vec2 vecs[B2_MAX_POLYGON_VERTICES];
+    for (int i = 0; i < count && i < B2_MAX_POLYGON_VERTICES; i++) {
+        vecs[i] = {pts[i * 2], pts[i * 2 + 1]};
+    }
+    env->ReleaseFloatArrayElements(points, pts, JNI_ABORT);
+
+    b2ShapeProxy proxy = b2MakeProxy(vecs, count, radius);
+
+    jfloat resPts[16]; // max 8 vertices * 2
+    for (int i = 0; i < proxy.count && i < 8; i++) {
+        resPts[i * 2] = proxy.points[i].x;
+        resPts[i * 2 + 1] = proxy.points[i].y;
+    }
+    env->SetFloatArrayRegion(resultPoints, 0, proxy.count * 2, resPts);
+
+    jfloat info[2] = {(jfloat)proxy.count, proxy.radius};
+    env->SetFloatArrayRegion(resultInfo, 0, 2, info);
+}
+
+JNIEXPORT void JNICALL
+Java_io_github_joaomcl_boks2d_collision_Distance_nativeMakeOffsetProxy(
+    JNIEnv* env, jclass clazz,
+    jfloatArray points, jint count, jfloat radius,
+    jfloat posX, jfloat posY,
+    jfloat rotCos, jfloat rotSin,
+    jfloatArray resultPoints, jfloatArray resultInfo
+) {
+    jfloat* pts = env->GetFloatArrayElements(points, nullptr);
+    b2Vec2 vecs[B2_MAX_POLYGON_VERTICES];
+    for (int i = 0; i < count && i < B2_MAX_POLYGON_VERTICES; i++) {
+        vecs[i] = {pts[i * 2], pts[i * 2 + 1]};
+    }
+    env->ReleaseFloatArrayElements(points, pts, JNI_ABORT);
+
+    b2ShapeProxy proxy = b2MakeOffsetProxy(vecs, count, radius, {posX, posY}, {rotCos, rotSin});
+
+    jfloat resPts[16];
+    for (int i = 0; i < proxy.count && i < 8; i++) {
+        resPts[i * 2] = proxy.points[i].x;
+        resPts[i * 2 + 1] = proxy.points[i].y;
+    }
+    env->SetFloatArrayRegion(resultPoints, 0, proxy.count * 2, resPts);
+
+    jfloat info[2] = {(jfloat)proxy.count, proxy.radius};
+    env->SetFloatArrayRegion(resultInfo, 0, 2, info);
+}
+
+} // extern "C"
+
 // Geometry functions
-// ============================================================================
+
+extern "C" {
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_collision_Geometry_nativeComputeHull(
@@ -493,9 +480,7 @@ Java_io_github_joaomcl_boks2d_collision_Geometry_nativeRayCastPolygon(
     writeCastOutputResult(env, result, output);
 }
 
-// ============================================================================
 // CharacterMover functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_collision_CharacterMover_nativeSolvePlanes(
@@ -531,9 +516,7 @@ Java_io_github_joaomcl_boks2d_collision_CharacterMover_nativeClipVector(
     env->SetFloatArrayRegion(result, 0, 2, arr);
 }
 
-// ============================================================================
 // Geometry — Mass computation
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_collision_Geometry_nativeComputeCircleMass(
@@ -573,9 +556,7 @@ Java_io_github_joaomcl_boks2d_collision_Geometry_nativeComputePolygonMass(
     writeMassDataResult(env, result, data);
 }
 
-// ============================================================================
 // Geometry — AABB computation
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_collision_Geometry_nativeComputeCircleAABB(
@@ -644,9 +625,7 @@ Java_io_github_joaomcl_boks2d_collision_Geometry_nativeComputeSegmentAABB(
     writeAABBResult(env, result, aabb);
 }
 
-// ============================================================================
 // Geometry — Shape casts
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_collision_Geometry_nativeShapeCastCircle(

@@ -4,9 +4,7 @@
 
 extern "C" {
 
-// ============================================================================
 // Joint functions
-// ============================================================================
 
 JNIEXPORT jint JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeGetType(
@@ -126,9 +124,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeGetConstraintTorque(
     return b2Joint_GetConstraintTorque(jointId);
 }
 
-// ============================================================================
 // Additional Joint functions (generic)
-// ============================================================================
 
 JNIEXPORT jboolean JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeIsValid(
@@ -218,9 +214,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeGetAngularSeparation(
     return b2Joint_GetAngularSeparation(jointId);
 }
 
-// ============================================================================
 // Distance Joint functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeDistanceJointSetLength(
@@ -390,9 +384,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeDistanceJointGetMotorForce(
     return b2DistanceJoint_GetMotorForce(jointId);
 }
 
-// ============================================================================
 // Revolute Joint functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeRevoluteJointEnableSpring(
@@ -562,9 +554,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeRevoluteJointGetMaxMotorTorque(
     return b2RevoluteJoint_GetMaxMotorTorque(jointId);
 }
 
-// ============================================================================
 // Prismatic Joint functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativePrismaticJointEnableSpring(
@@ -742,9 +732,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativePrismaticJointGetSpeed(
     return b2PrismaticJoint_GetSpeed(jointId);
 }
 
-// ============================================================================
 // Weld Joint functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeWeldJointSetLinearHertz(
@@ -810,9 +798,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeWeldJointGetAngularDampingRatio
     return b2WeldJoint_GetAngularDampingRatio(jointId);
 }
 
-// ============================================================================
 // Motor Joint functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeMotorJointSetLinearOffset(
@@ -896,9 +882,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeMotorJointGetCorrectionFactor(
     return b2MotorJoint_GetCorrectionFactor(jointId);
 }
 
-// ============================================================================
 // Mouse Joint functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeMouseJointSetTarget(
@@ -966,9 +950,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeMouseJointGetMaxForce(
     return b2MouseJoint_GetMaxForce(jointId);
 }
 
-// ============================================================================
 // Wheel Joint functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeWheelJointEnableSpring(
@@ -1114,9 +1096,7 @@ Java_io_github_joaomcl_boks2d_joints_Joint_nativeWheelJointGetMotorTorque(
     return b2WheelJoint_GetMotorTorque(jointId);
 }
 
-// ============================================================================
 // Additional Joint functions (world, userData, constraintTuning)
-// ============================================================================
 
 JNIEXPORT jint JNICALL
 Java_io_github_joaomcl_boks2d_joints_Joint_nativeGetWorld(

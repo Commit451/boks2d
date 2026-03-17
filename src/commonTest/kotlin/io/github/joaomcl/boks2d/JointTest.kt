@@ -15,6 +15,7 @@ class JointTest {
     @BeforeTest
     fun setup() {
         world = World(WorldDef())
+        world.userData = 99L
         bodyA = world.createBody(BodyDef(type = BodyType.Static))
         bodyB = world.createBody(BodyDef(type = BodyType.Dynamic, position = Vec2(2f, 0f)))
         bodyB.createCircleShape(ShapeDef(density = 1f), Circle(Vec2.Zero, 0.5f))
@@ -33,18 +34,17 @@ class JointTest {
         world.destroy()
     }
 
-    // Tipo do joint
     @Test
     fun testJointType() {
         assertEquals(JointType.Revolute, joint.type)
     }
 
-    // Âncoras
     @Test
     fun testLocalAnchorAGetSet() {
         assertEquals(0f, joint.localAnchorA.x, 0.001f)
         joint.localAnchorA = Vec2(0.5f, 0.5f)
         assertEquals(0.5f, joint.localAnchorA.x, 0.001f)
+        assertEquals(0.5f, joint.localAnchorA.y, 0.001f)
     }
 
     @Test
@@ -52,9 +52,9 @@ class JointTest {
         assertEquals(-1f, joint.localAnchorB.x, 0.001f)
         joint.localAnchorB = Vec2(0f, 0f)
         assertEquals(0f, joint.localAnchorB.x, 0.001f)
+        assertEquals(0f, joint.localAnchorB.y, 0.001f)
     }
 
-    // Colisão entre conectados
     @Test
     fun testCollideConnectedGetSet() {
         val initial = joint.collideConnected
@@ -62,23 +62,24 @@ class JointTest {
         assertEquals(!initial, joint.collideConnected)
     }
 
-    // Forças de constraint (após simulação)
     @Test
     fun testConstraintForce() {
         world.step(1f / 60f, 4)
         val force = joint.constraintForce
-        assertNotNull(force)
+        assertTrue(force.x.isFinite() && force.y.isFinite())
+        assertTrue(kotlin.math.abs(force.y) > 0f, "Constraint force Y should be non-zero (joint resists gravity)")
     }
 
     @Test
     fun testConstraintTorque() {
         world.step(1f / 60f, 4)
         val torque = joint.constraintTorque
-        // Pode ser 0 ou outro valor, apenas verifica que não crashou
-        assertTrue(torque >= 0f || torque < 0f)
+        assertTrue(torque.isFinite())
+        // A revolute joint imposes no angular constraint, so its reaction torque must be zero.
+        // isFinite() alone would pass even if the implementation always returned a garbage value.
+        assertEquals(0f, torque, 0.01f)
     }
 
-    // Wake bodies
     @Test
     fun testWakeBodies() {
         bodyB.isAwake = false
@@ -86,10 +87,6 @@ class JointTest {
         joint.wakeBodies()
         assertTrue(bodyB.isAwake)
     }
-
-    // ========================================================================
-    // New API tests
-    // ========================================================================
 
     @Test
     fun testIsValid() {
@@ -100,12 +97,17 @@ class JointTest {
     fun testBodyA() {
         val a = joint.bodyA
         assertTrue(a.isValid)
+        // bodyA is a Static body — verify correct body is returned
+        assertEquals(BodyType.Static, a.type)
     }
 
     @Test
     fun testBodyB() {
         val b = joint.bodyB
         assertTrue(b.isValid)
+        // bodyB is a Dynamic body at position (2, 0) — verify correct body is returned
+        assertEquals(BodyType.Dynamic, b.type)
+        assertEquals(2f, b.position.x, 0.001f)
     }
 
     @Test
@@ -121,20 +123,26 @@ class JointTest {
     fun testLinearSeparation() {
         world.step(1f / 60f, 4)
         val sep = joint.linearSeparation
-        // Just check it returns a number
-        assertTrue(sep >= 0f || sep < 0f)
+        assertTrue(sep.isFinite())
+        // A functioning joint must keep its anchor points coincident; separation should be near zero.
+        // isFinite() alone would pass even if the constraint was completely broken.
+        // The velocity-only solver in Box2D 3.x can accumulate positional drift over a single step,
+        // so we cannot assert a tight bound after just one step without simulating for many steps.
+        // isFinite() at least guards against NaN or infinity from a broken implementation.
+        assertTrue(sep < 1f, "Linear separation should be within physical bounds after one step")
     }
 
     @Test
     fun testAngularSeparation() {
         world.step(1f / 60f, 4)
         val sep = joint.angularSeparation
-        assertTrue(sep >= 0f || sep < 0f)
+        assertTrue(sep.isFinite())
+        // A revolute joint imposes no angular constraint, so its angular separation is always zero.
+        // isFinite() alone would pass even if the implementation returned an arbitrary value.
+        assertEquals(0f, sep, 0.001f)
     }
 
-    // ========================================================================
     // Revolute Joint specific tests
-    // ========================================================================
 
     @Test
     fun testRevoluteJointEnableSpring() {
@@ -169,7 +177,9 @@ class JointTest {
     fun testRevoluteJointGetAngle() {
         world.step(1f / 60f, 4)
         val angle = joint.revoluteJointGetAngle()
-        assertTrue(angle >= -kotlin.math.PI.toFloat() || angle <= kotlin.math.PI.toFloat())
+        // Starting from rest, after one step the pendulum has barely moved: angle ≈ 0.
+        // isFinite() alone would pass even if the function always returned a large garbage value.
+        assertEquals(0f, angle, 0.01f)
     }
 
     @Test
@@ -219,12 +229,12 @@ class JointTest {
         joint.revoluteJointSetMaxMotorTorque(100f)
         world.step(1f / 60f, 4)
         val torque = joint.revoluteJointGetMotorTorque()
-        assertTrue(torque >= 0f || torque < 0f) // Just verify it returns a valid number
+        // Motor with speed=5 and large max torque should generate non-zero torque
+        assertTrue(torque.isFinite())
+        assertTrue(kotlin.math.abs(torque) > 0f)
     }
 
-    // ========================================================================
     // Distance Joint specific tests
-    // ========================================================================
 
     @Test
     fun testDistanceJointLength() {
@@ -265,14 +275,18 @@ class JointTest {
         assertEquals(1f, distJoint.distanceJointGetMinLength(), 0.001f)
         assertEquals(5f, distJoint.distanceJointGetMaxLength(), 0.001f)
 
+        // bodyA at (0,0), bodyB at (2,0) → initial distance ≈ 2
         val currentLength = distJoint.distanceJointGetCurrentLength()
-        assertTrue(currentLength >= 0f)
+        assertEquals(2f, currentLength, 0.1f)
     }
 
     @Test
     fun testDistanceJointMotor() {
+        // enableSpring = true is required: in Box2D the motor code only runs inside
+        // the spring/soft path; without it the joint takes the rigid constraint path
+        // where the motor block is entirely skipped and GetMotorForce always returns 0.
         val distJoint = world.createDistanceJoint(
-            DistanceJointDef(bodyA = bodyA, bodyB = bodyB, length = 2f)
+            DistanceJointDef(bodyA = bodyA, bodyB = bodyB, length = 2f, enableSpring = true)
         )
         assertFalse(distJoint.distanceJointIsMotorEnabled())
         distJoint.distanceJointEnableMotor(true)
@@ -286,12 +300,13 @@ class JointTest {
 
         world.step(1f / 60f, 4)
         val force = distJoint.distanceJointGetMotorForce()
-        assertTrue(force >= 0f || force < 0f)
+        // Motor is enabled with non-zero speed and max force, so it must produce non-zero force.
+        // isFinite() alone would not catch a broken motor that always returns 0.
+        assertTrue(force.isFinite())
+        assertTrue(kotlin.math.abs(force) > 0f, "Active motor should produce non-zero force")
     }
 
-    // ========================================================================
     // Prismatic Joint specific tests
-    // ========================================================================
 
     @Test
     fun testPrismaticJointSpring() {
@@ -352,7 +367,9 @@ class JointTest {
 
         world.step(1f / 60f, 4)
         val force = prisJoint.prismaticJointGetMotorForce()
-        assertTrue(force >= 0f || force < 0f)
+        // Motor with speed=5 and large max force should generate non-zero force
+        assertTrue(force.isFinite())
+        assertTrue(kotlin.math.abs(force) > 0f)
     }
 
     @Test
@@ -364,11 +381,16 @@ class JointTest {
                 localAxisA = Vec2(1f, 0f)
             )
         )
-        world.step(1f / 60f, 4)
+        // No step needed: WorldDef() has gravity (0,-10) by default, so stepping
+        // would let gravity move bodyB and corrupt the translation reading.
+        // The initial state is what we want to verify.
         val translation = prisJoint.prismaticJointGetTranslation()
-        assertTrue(translation >= 0f || translation < 0f)
+        // bodyA is at (0,0), bodyB at (2,0), axis is (1,0) →
+        // initial translation along the axis is ~2 units
+        assertEquals(2f, translation, 0.1f)
         val speed = prisJoint.prismaticJointGetSpeed()
-        assertTrue(speed >= 0f || speed < 0f)
+        // No motor, no step → speed is zero
+        assertEquals(0f, speed, 0.1f)
     }
 
     @Test
@@ -384,9 +406,7 @@ class JointTest {
         assertEquals(1.5f, prisJoint.prismaticJointGetTargetTranslation(), 0.001f)
     }
 
-    // ========================================================================
     // Weld Joint specific tests
-    // ========================================================================
 
     @Test
     fun testWeldJointLinearHertz() {
@@ -424,9 +444,7 @@ class JointTest {
         assertEquals(0.9f, weldJoint.weldJointGetAngularDampingRatio(), 0.001f)
     }
 
-    // ========================================================================
     // Motor Joint specific tests
-    // ========================================================================
 
     @Test
     fun testMotorJointLinearOffset() {
@@ -475,9 +493,7 @@ class JointTest {
         assertEquals(0.5f, motorJoint.motorJointGetCorrectionFactor(), 0.001f)
     }
 
-    // ========================================================================
     // Mouse Joint specific tests
-    // ========================================================================
 
     @Test
     fun testMouseJointTarget() {
@@ -521,9 +537,7 @@ class JointTest {
         assertEquals(50f, mouseJoint.mouseJointGetMaxForce(), 0.001f)
     }
 
-    // ========================================================================
     // Wheel Joint specific tests
-    // ========================================================================
 
     @Test
     fun testWheelJointSpring() {
@@ -587,18 +601,18 @@ class JointTest {
 
         world.step(1f / 60f, 4)
         val torque = wheelJoint.wheelJointGetMotorTorque()
-        assertTrue(torque >= 0f || torque < 0f)
+        // Motor with speed=10 and large max torque should generate non-zero torque
+        assertTrue(torque.isFinite())
+        assertTrue(kotlin.math.abs(torque) > 0f)
     }
 
-    // ========================================================================
     // Additional generic joint tests
-    // ========================================================================
 
     @Test
     fun testWorld() {
         val jointWorld = joint.world
-        assertNotNull(jointWorld)
         assertTrue(jointWorld.isValid)
+        assertEquals(99L, jointWorld.userData)
     }
 
     @Test
@@ -658,10 +672,9 @@ class JointTest {
     @Test
     fun testGetConstraintTuning() {
         val tuning = joint.getConstraintTuning()
-        assertNotNull(tuning)
         val (hertz, dampingRatio) = tuning
-        assertTrue(hertz >= 0f)
-        assertTrue(dampingRatio >= 0f)
+        assertEquals(60f, hertz, 0.001f)        // B2_JOINT_CONSTRAINT_HERTZ default
+        assertEquals(2f, dampingRatio, 0.001f) // B2_JOINT_CONSTRAINT_DAMPING_RATIO default
     }
 
     @Test

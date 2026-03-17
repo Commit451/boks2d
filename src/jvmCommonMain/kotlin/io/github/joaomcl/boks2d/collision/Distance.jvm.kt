@@ -46,15 +46,14 @@ actual object Distance {
             pointB = Vec2(result[2], result[3]),
             normal = Vec2(result[4], result[5]),
             distance = result[6],
-            iterations = result[7].toInt(),
-            simplexCount = 0 // Not passed back for simplicity
+            iterations = result[7].toInt()
         )
     }
 
     actual fun shapeCast(input: ShapeCastPairInput): CastOutput {
         val proxyAPoints = flattenPoints(input.proxyA.points)
         val proxyBPoints = flattenPoints(input.proxyB.points)
-        val result = FloatArray(6) // [normalX, normalY, pointX, pointY, fraction, hit]
+        val result = FloatArray(7) // [normalX, normalY, pointX, pointY, fraction, iterations, hit]
         nativeShapeCast(
             proxyAPoints, input.proxyA.points.size, input.proxyA.radius,
             proxyBPoints, input.proxyB.points.size, input.proxyB.radius,
@@ -71,8 +70,8 @@ actual object Distance {
             normal = Vec2(result[0], result[1]),
             point = Vec2(result[2], result[3]),
             fraction = result[4],
-            iterations = 0, // Not passed back for simplicity
-            hit = result[5] != 0f
+            iterations = result[5].toInt(),
+            hit = result[6] != 0f
         )
     }
 

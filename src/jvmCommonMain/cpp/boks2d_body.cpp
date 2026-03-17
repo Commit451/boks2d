@@ -35,9 +35,7 @@ static void populateShapeDef(
 
 extern "C" {
 
-// ============================================================================
 // Body functions
-// ============================================================================
 
 JNIEXPORT jint JNICALL
 Java_io_github_joaomcl_boks2d_core_Body_nativeGetType(
@@ -780,9 +778,7 @@ Java_io_github_joaomcl_boks2d_core_Body_nativeCreatePolygonShape(
     return (jlong)b2StoreShapeId(shapeId);
 }
 
-// ============================================================================
 // Additional Body functions (capsule, segment, AABB)
-// ============================================================================
 
 JNIEXPORT jlong JNICALL
 Java_io_github_joaomcl_boks2d_core_Body_nativeCreateCapsuleShape(
@@ -877,9 +873,7 @@ Java_io_github_joaomcl_boks2d_core_Body_nativeGetAABB(
     env->SetFloatArrayRegion(result, 0, 4, buf);
 }
 
-// ============================================================================
 // Additional Body functions (name, userData, world)
-// ============================================================================
 
 JNIEXPORT jstring JNICALL
 Java_io_github_joaomcl_boks2d_core_Body_nativeGetName(
@@ -940,9 +934,7 @@ Java_io_github_joaomcl_boks2d_core_Body_nativeGetWorld(
     return (jint)b2StoreWorldId(worldId);
 }
 
-// ============================================================================
 // Body.createChain
-// ============================================================================
 
 JNIEXPORT jlong JNICALL
 Java_io_github_joaomcl_boks2d_core_Body_nativeCreateChain(

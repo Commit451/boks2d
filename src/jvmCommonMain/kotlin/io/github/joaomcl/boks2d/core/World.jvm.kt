@@ -299,7 +299,7 @@ actual class World actual constructor(def: WorldDef) {
 
     actual fun castRayClosest(origin: Vec2, translation: Vec2, filter: QueryFilter): RayResult {
         val floatResult = FloatArray(5) // pointX, pointY, normalX, normalY, fraction
-        val longResult = LongArray(2)   // hit, shapeHandle
+        val longResult = LongArray(2) // hit, shapeHandle
         nativeCastRayClosest(
             handle,
             origin.x, origin.y,

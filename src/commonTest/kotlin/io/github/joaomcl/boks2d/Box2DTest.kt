@@ -7,38 +7,28 @@ import kotlin.test.*
 
 class Box2DTest {
 
-    @Test
-    fun testGetVersion() {
-        val version = Box2D.getVersion()
-        assertNotNull(version)
-        // Box2D v3.1.1
-        assertTrue(version.major >= 3)
+    @BeforeTest
+    fun setUp() {
+        Box2D.setLengthUnitsPerMeter(1f)
     }
 
     @Test
-    fun testGetVersionComponents() {
+    fun testGetVersion() {
         val version = Box2D.getVersion()
-        assertTrue(version.major >= 0)
-        assertTrue(version.minor >= 0)
-        assertTrue(version.revision >= 0)
+        assertEquals(3, version.major)
+        assertEquals(1, version.minor)
+        assertEquals(1, version.revision)
     }
 
     @Test
     fun testSetLengthUnitsPerMeter() {
-        val original = Box2D.getLengthUnitsPerMeter()
-        try {
-            Box2D.setLengthUnitsPerMeter(100f) // 100 pixels per meter
-            assertEquals(100f, Box2D.getLengthUnitsPerMeter(), 0.001f)
-        } finally {
-            // Restore original value
-            Box2D.setLengthUnitsPerMeter(original)
-        }
+        Box2D.setLengthUnitsPerMeter(100f)
+        assertEquals(100f, Box2D.getLengthUnitsPerMeter(), 0.001f)
     }
 
     @Test
     fun testGetLengthUnitsPerMeter() {
         val units = Box2D.getLengthUnitsPerMeter()
-        assertTrue(units > 0f)
         // Default is 1.0
         assertEquals(1f, units, 0.001f)
     }
@@ -48,7 +38,6 @@ class Box2DTest {
         val v1 = Vec2(1f, 0f)
         val v2 = Vec2(1f, 0f)
         val rot = Box2D.computeRotationBetweenUnitVectors(v1, v2)
-        assertNotNull(rot)
         // Rotation between identical vectors should be identity (cos=1, sin=0)
         assertEquals(1f, rot.cos, 0.001f)
         assertEquals(0f, rot.sin, 0.001f)
@@ -85,20 +74,4 @@ class Box2DTest {
         assertEquals(expected, rot.sin, 0.01f)
     }
 
-    @Test
-    fun testLengthUnitsAffectsSimulation() {
-        // This test verifies that setting length units doesn't crash
-        val original = Box2D.getLengthUnitsPerMeter()
-        try {
-            // Set to pixels (common game scenario)
-            Box2D.setLengthUnitsPerMeter(64f)
-            assertEquals(64f, Box2D.getLengthUnitsPerMeter(), 0.001f)
-
-            // Set back to meters
-            Box2D.setLengthUnitsPerMeter(1f)
-            assertEquals(1f, Box2D.getLengthUnitsPerMeter(), 0.001f)
-        } finally {
-            Box2D.setLengthUnitsPerMeter(original)
-        }
-    }
 }

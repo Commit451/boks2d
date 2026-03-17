@@ -22,19 +22,22 @@ class WorldTest {
         world.destroy()
     }
 
-    // Construtor e destruição
     @Test
     fun testWorldCreation() {
         val w = World(WorldDef())
+        assertTrue(w.isValid)
         w.destroy()
     }
 
     @Test
     fun testStep() {
+        val body = world.createBody(BodyDef(type = BodyType.Dynamic, position = Vec2(0f, 10f)))
+        body.createCircleShape(ShapeDef(density = 1f), Circle(Vec2.Zero, 0.5f))
+        val initialY = body.position.y
         repeat(60) { world.step(1f / 60f, 4) }
+        assertTrue(body.position.y < initialY, "Dynamic body should fall under gravity after simulation steps")
     }
 
-    // Body management
     @Test
     fun testCreateBody() {
         val body = world.createBody(BodyDef(type = BodyType.Dynamic))
@@ -45,10 +48,11 @@ class WorldTest {
     fun testDestroyBody() {
         val body = world.createBody(BodyDef())
         world.destroyBody(body)
+        // Body handle must be invalid immediately after destroy, before the next step
+        assertFalse(body.isValid, "Body should be invalid immediately after destroyBody")
         world.step(1f / 60f, 1)
     }
 
-    // Gravity
     @Test
     fun testGravityGetSet() {
         assertEquals(-10f, world.gravity.y, 0.001f)
@@ -57,7 +61,6 @@ class WorldTest {
         assertEquals(2f, world.gravity.y, 0.001f)
     }
 
-    // Todos os 7 tipos de joints
     @Test
     fun testCreateRevoluteJoint() {
         val bodyA = world.createBody(BodyDef(type = BodyType.Static))
@@ -128,28 +131,35 @@ class WorldTest {
         bodyB.createCircleShape(ShapeDef(), Circle(Vec2.Zero, 0.5f))
         val joint = world.createRevoluteJoint(RevoluteJointDef(bodyA = bodyA, bodyB = bodyB))
         world.destroyJoint(joint)
+        assertFalse(joint.isValid, "Joint should be invalid after destroy")
         world.step(1f / 60f, 1)
     }
 
-    // Ray casting
     @Test
     fun testCastRayClosest() {
         val body = world.createBody(BodyDef(type = BodyType.Static, position = Vec2(5f, 0f)))
         body.createCircleShape(ShapeDef(), Circle(Vec2.Zero, 1f))
         val result = world.castRayClosest(Vec2(0f, 0f), Vec2(10f, 0f))
         assertTrue(result.hit)
+        // Circle at x=5, radius=1: hit point should be near x=4 (near surface)
+        assertEquals(4f, result.point.x, 0.1f)
+        assertTrue(result.fraction in 0f..1f)
     }
 
-    // Events
     @Test
     fun testGetContactEvents() {
         val ground = world.createBody(BodyDef(type = BodyType.Static))
         ground.createPolygonShape(ShapeDef(enableContactEvents = true), Polygon.makeBox(10f, 1f))
         val box = world.createBody(BodyDef(type = BodyType.Dynamic, position = Vec2(0f, 2f)))
         box.createPolygonShape(ShapeDef(enableContactEvents = true, density = 1f), Polygon.makeBox(1f, 1f))
-        repeat(120) { world.step(1f / 60f, 4) }
-        val events = world.getContactEvents()
-        assertNotNull(events)
+        var hasBeginEvent = false
+        repeat(120) {
+            world.step(1f / 60f, 4)
+            if (world.getContactEvents().beginEvents.isNotEmpty()) hasBeginEvent = true
+        }
+        // assertNotNull is redundant: getContactEvents() always returns a non-null object.
+        // The meaningful assertion is that a begin event was actually generated.
+        assertTrue(hasBeginEvent, "Should have received contact begin events after collision")
     }
 
     @Test
@@ -165,10 +175,6 @@ class WorldTest {
         }
         assertTrue(hasBeginEvent)
     }
-
-    // ========================================================================
-    // New API tests
-    // ========================================================================
 
     @Test
     fun testIsValid() {
@@ -229,8 +235,10 @@ class WorldTest {
 
     @Test
     fun testSetContactTuning() {
-        // Just verify it does not crash
         world.setContactTuning(hertz = 30f, dampingRatio = 1f, pushSpeed = 3f)
+        // Smoke test: setContactTuning has no observable getter, so we only verify it doesn't
+        // crash or corrupt the world handle. Behavioral effects would require a contact scenario.
+        assertTrue(world.isValid)
     }
 
     @Test
@@ -250,14 +258,13 @@ class WorldTest {
         // The body should have moved away from the explosion
         val posAfter = body.position
         val dx = posAfter.x - posBefore.x
-        // The explosion should push the body in the +x direction
-        assertTrue(dx > 0f || posAfter.y != posBefore.y,
-            "Body should have moved after explosion")
+        // The explosion should push the body in the +x direction (body is at x=2, explosion at x=0)
+        assertTrue(dx > 0f, "Body should have moved in +x direction after explosion from origin")
     }
 
     @Test
     fun testAwakeBodyCount() {
-        assertTrue(world.awakeBodyCount >= 0)
+        assertEquals(0, world.awakeBodyCount) // Empty world should have zero awake bodies
         // Create a dynamic body, it should be awake
         val body = world.createBody(BodyDef(type = BodyType.Dynamic))
         body.createCircleShape(ShapeDef(density = 1f), Circle(Vec2.Zero, 0.5f))
@@ -269,11 +276,15 @@ class WorldTest {
     fun testGetBodyEvents() {
         val body = world.createBody(BodyDef(type = BodyType.Dynamic, position = Vec2(0f, 10f)))
         body.createCircleShape(ShapeDef(density = 1f), Circle(Vec2.Zero, 0.5f))
+        body.userData = 77L
         world.step(1f / 60f, 4)
         val events = world.getBodyEvents()
-        assertNotNull(events)
-        // A falling dynamic body should generate move events
+        // A falling dynamic body should generate a move event for itself
         assertTrue(events.moveEvents.isNotEmpty())
+        assertTrue(
+            events.moveEvents.any { it.body.userData == 77L },
+            "Move events should include the falling body (identified by userData)"
+        )
     }
 
     @Test
@@ -282,7 +293,7 @@ class WorldTest {
         body.createCircleShape(ShapeDef(density = 1f), Circle(Vec2.Zero, 0.5f))
         world.step(1f / 60f, 4)
         val counters = world.getCounters()
-        assertNotNull(counters)
+        // Counters is non-nullable; bodyCount/shapeCount are the real assertions.
         // At least one body (the dynamic one we created; there could also be others)
         assertTrue(counters.bodyCount >= 1)
         assertTrue(counters.shapeCount >= 1)
@@ -296,7 +307,7 @@ class WorldTest {
         bodyB.createCircleShape(ShapeDef(density = 1f), Circle(Vec2.Zero, 0.5f))
 
         val filterJoint = world.createFilterJoint(FilterJointDef(bodyA = bodyA, bodyB = bodyB))
-        assertNotNull(filterJoint)
+        // Joint is non-nullable; isValid is the real assertion.
         assertTrue(filterJoint.isValid)
 
         // Verify it can be destroyed without issues
@@ -304,24 +315,27 @@ class WorldTest {
         world.step(1f / 60f, 1)
     }
 
-    // ========================================================================
     // Query methods with callbacks
-    // ========================================================================
 
     @Test
     fun testOverlapAABB() {
         val body = world.createBody(BodyDef(type = BodyType.Static, position = Vec2(5f, 5f)))
-        body.createCircleShape(ShapeDef(), Circle(Vec2.Zero, 1f))
+        val expectedShape = body.createCircleShape(ShapeDef(), Circle(Vec2.Zero, 1f))
 
         val aabb = AABB(lowerBound = Vec2(4f, 4f), upperBound = Vec2(6f, 6f))
         var foundShapes = 0
-        val stats = world.overlapAABB(aabb) { shape ->
+        var foundShape: Shape? = null
+        world.overlapAABB(aabb) { shape ->
             foundShapes++
-            assertTrue(shape.isValid)
+            foundShape = shape
             true // Continue query
         }
-        assertNotNull(stats)
+        // Stats return type is non-nullable; foundShapes/foundShape are the real assertions.
         assertEquals(1, foundShapes)
+        // Verify the found shape's body is at position (5, 5)
+        val shape = assertNotNull(foundShape)
+        assertEquals(5f, shape.body.position.x, 0.01f)
+        assertEquals(5f, shape.body.position.y, 0.01f)
     }
 
     @Test
@@ -366,13 +380,17 @@ class WorldTest {
             radius = 2f
         )
         var foundShapes = 0
-        val stats = world.overlapShape(proxy) { shape ->
+        var foundShape: Shape? = null
+        world.overlapShape(proxy) { shape ->
             foundShapes++
-            assertTrue(shape.isValid)
+            foundShape = shape
             true
         }
-        assertNotNull(stats)
-        assertTrue(foundShapes >= 1)
+        // Stats return type is non-nullable; foundShapes/foundShape are the real assertions.
+        assertEquals(1, foundShapes)
+        // Verify the found shape's body is at position (5, 0)
+        val shape = assertNotNull(foundShape)
+        assertEquals(5f, shape.body.position.x, 0.01f)
     }
 
     @Test
@@ -381,18 +399,20 @@ class WorldTest {
         body.createCircleShape(ShapeDef(), Circle(Vec2.Zero, 1f))
 
         var hitCount = 0
-        val stats = world.castRay(
+        world.castRay(
             origin = Vec2(0f, 0f),
             translation = Vec2(10f, 0f)
         ) { shape, point, normal, fraction ->
             hitCount++
             assertTrue(shape.isValid)
-            assertNotNull(point)
-            assertNotNull(normal)
+            // Circle at (5,0) radius 1: ray from (0,0) hits near the near surface at x≈4
+            assertEquals(4f, point.x, 0.2f)
+            assertEquals(0f, point.y, 0.1f)
+            assertTrue(normal.x < 0f, "Normal should point back toward ray origin")
             assertTrue(fraction in 0f..1f)
             1f // Don't clip, continue
         }
-        assertNotNull(stats)
+        // Stats return type is non-nullable; hitCount is the real assertion.
         assertTrue(hitCount >= 1)
     }
 
@@ -412,8 +432,10 @@ class WorldTest {
             hitCount++
             fraction // Clip at this hit
         }
-        // Should hit first shape, then clip
-        assertTrue(hitCount >= 1)
+        // Returning `fraction` from the callback clips the ray to that fraction, so the second
+        // circle (further away) must NOT be reached. hitCount must be exactly 1.
+        // ">= 1" would pass even if clipping was broken and both shapes were hit.
+        assertEquals(1, hitCount, "Returning fraction should clip the ray and stop at the first hit")
     }
 
     @Test
@@ -427,7 +449,7 @@ class WorldTest {
             radius = 0.5f
         )
         var hitCount = 0
-        val stats = world.castShape(
+        world.castShape(
             proxy = proxy,
             translation = Vec2(15f, 0f)
         ) { shape, point, normal, fraction ->
@@ -435,7 +457,7 @@ class WorldTest {
             assertTrue(shape.isValid)
             1f
         }
-        assertNotNull(stats)
+        // Stats return type is non-nullable; hitCount is the real assertion.
         assertTrue(hitCount >= 1)
     }
 
@@ -461,28 +483,27 @@ class WorldTest {
 
     @Test
     fun testCollideMover() {
-        // Create a large ground at y=0
+        // Ground: box at y=0, halfHeight=1 → top surface at y=1
         val ground = world.createBody(BodyDef(type = BodyType.Static, position = Vec2(0f, 0f)))
         ground.createPolygonShape(ShapeDef(), Polygon.makeBox(50f, 1f))
 
-        // Mover clearly overlapping with ground (capsule from y=-0.3 to y=0.3 with radius 0.5)
-        // Total extent: y=-0.8 to y=0.8, ground is from y=-1 to y=1
-        val mover = Capsule(Vec2(0f, -0.3f), Vec2(0f, 0.3f), 0.5f)
+        // Mover: center1=(0, 1.1) is ABOVE the surface (y=1), radius=0.3
+        // → distance(center1, surface) = 0.1 < radius(0.3) → 0.2m penetration
+        // → GJK normal is well-defined: (0, 1)
+        val mover = Capsule(Vec2(0f, 1.1f), Vec2(0f, 1.8f), 0.3f)
         var planeCount = 0
         world.collideMover(mover) { shape, planeResult ->
             planeCount++
             assertTrue(shape.isValid)
-            assertNotNull(planeResult)
+            // planeResult cannot be null — its .hit field is accessed on the same line,
+            // so assertNotNull would be a tautology and is removed.
+            assertTrue(planeResult.hit)
             true
         }
-        // If collideMover doesn't find collisions, the test may need different setup
-        // For now, just verify the function runs without error
-        assertTrue(planeCount >= 0)
+        assertTrue(planeCount >= 1, "Mover straddling ground surface should produce at least one collision plane")
     }
 
-    // ========================================================================
     // Callbacks
-    // ========================================================================
 
     @Test
     fun testSetCustomFilterCallback() {
@@ -516,7 +537,6 @@ class WorldTest {
         val body2 = world.createBody(BodyDef(type = BodyType.Static, position = Vec2(0f, 0f)))
         body2.createPolygonShape(ShapeDef(), Polygon.makeBox(5f, 0.5f))
 
-        val startY = body1.position.y
         repeat(120) { world.step(1f / 60f, 4) }
         val endY = body1.position.y
 
@@ -587,9 +607,7 @@ class WorldTest {
         world.setRestitutionCallback(null)
     }
 
-    // ========================================================================
     // User data
-    // ========================================================================
 
     @Test
     fun testUserDataGetSet() {

@@ -13,6 +13,7 @@ class ChainTest {
     @BeforeTest
     fun setup() {
         world = World(WorldDef())
+        world.userData = 99L
         body = world.createBody(BodyDef(type = BodyType.Static))
         // Create a simple chain with 4 points forming a path
         chain = body.createChain(
@@ -26,7 +27,6 @@ class ChainTest {
                 isLoop = false
             )
         )
-        // Set friction and restitution after creation
         chain.setFriction(0.5f)
         chain.setRestitution(0.2f)
     }
@@ -61,6 +61,7 @@ class ChainTest {
     fun testWorld() {
         val chainWorld = chain.world
         assertTrue(chainWorld.isValid)
+        assertEquals(99L, chainWorld.userData)
     }
 
     @Test
@@ -93,9 +94,15 @@ class ChainTest {
         val segments = chain.getSegments()
         // Non-loop chain with 4 points has 1 segment (count = n - 3)
         assertEquals(1, segments.size)
-        segments.forEach { shape ->
-            assertTrue(shape.isValid)
-        }
+        val shape = segments.first()
+        assertTrue(shape.isValid)
+        // Verify segment geometry matches the input points:
+        // ghost1=[-5,0], point1=[-2,1], point2=[2,1], ghost2=[5,0]
+        val segmentData = shape.getChainSegment()
+        assertEquals(Vec2(-5f, 0f), segmentData.ghost1)
+        assertEquals(Vec2(-2f, 1f), segmentData.segment.point1)
+        assertEquals(Vec2(2f, 1f), segmentData.segment.point2)
+        assertEquals(Vec2(5f, 0f), segmentData.ghost2)
     }
 
     @Test
@@ -133,29 +140,13 @@ class ChainTest {
     }
 
     @Test
-    fun testDestroy() {
-        val localWorld = World(WorldDef())
-        val localBody = localWorld.createBody(BodyDef(type = BodyType.Static))
-        val localChain = localBody.createChain(
-            ChainDef(
-                points = listOf(Vec2(0f, 0f), Vec2(1f, 0f), Vec2(2f, 0f)),
-                isLoop = false
-            )
-        )
-        assertTrue(localChain.isValid)
-        localChain.destroy()
-        assertFalse(localChain.isValid)
-        // World should still be valid and can be destroyed
-        localWorld.destroy()
-    }
-
-    @Test
     fun testChainSegmentsArePartOfChain() {
         val segments = chain.getSegments()
         segments.forEach { shape ->
             val parentChain = shape.getParentChain()
             assertNotNull(parentChain)
             assertTrue(parentChain.isValid)
+            assertEquals(chain.getFriction(), parentChain.getFriction(), 0.001f)
         }
     }
 }

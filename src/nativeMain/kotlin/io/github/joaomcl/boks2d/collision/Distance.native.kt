@@ -51,8 +51,7 @@ actual object Distance {
                 pointB = Vec2(pointB.x, pointB.y),
                 normal = Vec2(normal.x, normal.y),
                 distance = distance,
-                iterations = iterations,
-                simplexCount = simplexCount
+                iterations = iterations
             )
         }
     }

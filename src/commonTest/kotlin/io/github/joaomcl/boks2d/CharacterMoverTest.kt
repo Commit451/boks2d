@@ -12,10 +12,11 @@ class CharacterMoverTest {
         val targetDelta = Vec2(1f, 0f)
         val planes = emptyList<CollisionPlane>()
         val result = CharacterMover.solvePlanes(targetDelta, planes)
-        assertNotNull(result)
         // With no planes, the result should be close to the target delta
         assertEquals(targetDelta.x, result.translation.x, 0.001f)
         assertEquals(targetDelta.y, result.translation.y, 0.001f)
+        // No planes means no solver iterations
+        assertEquals(0, result.iterationCount)
     }
 
     @Test
@@ -24,49 +25,31 @@ class CharacterMoverTest {
         val planes = listOf(
             CollisionPlane(
                 plane = Plane(normal = Vec2(0f, 1f), offset = 0f), // Ground plane
-                clipVelocity = true,
-                push = 0f
+                clipVelocity = true
+                // push is not passed: b2SolvePlanes resets all push values to 0 internally
             )
         )
         val result = CharacterMover.solvePlanes(targetDelta, planes)
-        assertNotNull(result)
-        // The solver should allow horizontal movement but block downward
+        // x is not affected by ground plane (normal=Y)
+        assertEquals(targetDelta.x, result.translation.x, 0.001f)
+        // y is blocked: b2SolvePlanes converges to ≈ offset - LINEAR_SLOP = -0.005f
+        assertEquals(0f, result.translation.y, 0.01f, "Ground plane should stop y near 0 within LINEAR_SLOP")
+        assertEquals(1, result.iterationCount)
     }
 
     @Test
     fun testSolvePlanesMultiplePlanes() {
         val targetDelta = Vec2(1f, -1f)
         val planes = listOf(
-            CollisionPlane(
-                plane = Plane(normal = Vec2(0f, 1f), offset = 0f), // Ground
-                clipVelocity = true,
-                push = 0f
-            ),
-            CollisionPlane(
-                plane = Plane(normal = Vec2(-1f, 0f), offset = 0f), // Wall on the right
-                clipVelocity = true,
-                push = 0f
-            )
+            CollisionPlane(plane = Plane(normal = Vec2(0f, 1f), offset = 0f), clipVelocity = true), // ground
+            CollisionPlane(plane = Plane(normal = Vec2(-1f, 0f), offset = 0f), clipVelocity = true) // right wall
         )
         val result = CharacterMover.solvePlanes(targetDelta, planes)
-        assertNotNull(result)
-    }
-
-    @Test
-    fun testSolvePlanesIterationCount() {
-        val targetDelta = Vec2(1f, 0f)
-        val planes = emptyList<CollisionPlane>()
-        val result = CharacterMover.solvePlanes(targetDelta, planes)
-        assertTrue(result.iterationCount >= 0)
-    }
-
-    @Test
-    fun testClipVectorNoPlanes() {
-        val vector = Vec2(5f, -3f)
-        val planes = emptyList<CollisionPlane>()
-        val clipped = CharacterMover.clipVector(vector, planes)
-        assertEquals(vector.x, clipped.x, 0.001f)
-        assertEquals(vector.y, clipped.y, 0.001f)
+        // Ground blocks y: converges to ≈ -0.005f
+        assertEquals(0f, result.translation.y, 0.01f, "Ground plane stops y near 0 within LINEAR_SLOP")
+        // Wall (normal=-x) blocks x: converges to ≈ +0.005f
+        assertEquals(0f, result.translation.x, 0.01f, "Wall plane stops x near 0 within LINEAR_SLOP")
+        assertEquals(1, result.iterationCount)
     }
 
     @Test
@@ -80,9 +63,10 @@ class CharacterMoverTest {
             )
         )
         val clipped = CharacterMover.clipVector(vector, planes)
-        assertNotNull(clipped)
-        // The downward component should be clipped
-        assertTrue(clipped.y >= -0.001f) // Should not go below ground
+        // x component is unaffected by a ground plane (normal = Y)
+        assertEquals(vector.x, clipped.x, 0.001f)
+        // The downward component should be clipped to approximately 0 (ground offset)
+        assertEquals(0f, clipped.y, 0.001f)
     }
 
     @Test

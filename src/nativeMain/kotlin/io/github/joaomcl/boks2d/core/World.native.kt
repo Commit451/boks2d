@@ -60,9 +60,9 @@ actual class World actual constructor(def: WorldDef) {
             b2DefaultBodyDef().place(bodyDefPtr.ptr)
 
             bodyDefPtr.type = when (def.type) {
-                BodyType.Static -> 0u    // b2_staticBody
+                BodyType.Static -> 0u // b2_staticBody
                 BodyType.Kinematic -> 1u // b2_kinematicBody
-                BodyType.Dynamic -> 2u   // b2_dynamicBody
+                BodyType.Dynamic -> 2u // b2_dynamicBody
             }
             bodyDefPtr.position.x = def.position.x
             bodyDefPtr.position.y = def.position.y

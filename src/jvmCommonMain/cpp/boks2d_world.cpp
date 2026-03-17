@@ -10,9 +10,7 @@
 
 extern "C" {
 
-// ============================================================================
 // World functions
-// ============================================================================
 
 JNIEXPORT jint JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeCreate(
@@ -85,9 +83,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeSetGravity(
     b2World_SetGravity(worldId, {x, y});
 }
 
-// ============================================================================
 // Additional World functions
-// ============================================================================
 
 JNIEXPORT jboolean JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeIsValid(
@@ -355,9 +351,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeDestroyBody(
     b2DestroyBody(bodyId);
 }
 
-// ============================================================================
 // Joint creation functions (on World)
-// ============================================================================
 
 JNIEXPORT jlong JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeCreateRevoluteJoint(
@@ -626,9 +620,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeDestroyJoint(
     b2DestroyJoint(jointId);
 }
 
-// ============================================================================
 // Raycast functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeCastRayClosest(
@@ -660,9 +652,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeCastRayClosest(
     env->SetLongArrayRegion(longResult, 0, 2, longBuf);
 }
 
-// ============================================================================
 // Event functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeGetContactEventCounts(
@@ -767,9 +757,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeGetSensorEventData(
     }
 }
 
-// ============================================================================
 // Box2D global functions
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_core_Box2D_nativeGetVersion(
@@ -797,9 +785,7 @@ Java_io_github_joaomcl_boks2d_core_Box2D_nativeGetLengthUnitsPerMeter(
     return b2GetLengthUnitsPerMeter();
 }
 
-// ============================================================================
 // Additional World functions (userData)
-// ============================================================================
 
 JNIEXPORT jlong JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeGetUserData(
@@ -823,9 +809,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeSetUserData(
 
 } // extern "C"
 
-// ============================================================================
 // World query callback functions (C++ section - outside extern "C")
-// ============================================================================
 
 // Helper: Fill a b2QueryFilter from category/mask bits
 static b2QueryFilter makeQueryFilter(jlong categoryBits, jlong maskBits) {
@@ -835,9 +819,7 @@ static b2QueryFilter makeQueryFilter(jlong categoryBits, jlong maskBits) {
     return filter;
 }
 
-// ============================================================================
 // Callback context structs and trampolines
-// ============================================================================
 
 struct OverlapCtx {
     JNIEnv* env;
@@ -981,9 +963,7 @@ static float globalRestitutionTrampoline(float restitutionA, int materialIdA, fl
 static std::unordered_map<uint32_t, jobject> g_frictionGlobalRefs;
 static std::unordered_map<uint32_t, jobject> g_restitutionGlobalRefs;
 
-// ============================================================================
 // JNI exports for query callbacks
-// ============================================================================
 
 extern "C" {
 
@@ -1182,9 +1162,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeCollideMover(
     );
 }
 
-// ============================================================================
 // Persistent world callbacks (custom filter, pre-solve, friction, restitution)
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeSetCustomFilterCallback(
@@ -1322,9 +1300,7 @@ Java_io_github_joaomcl_boks2d_core_World_nativeSetRestitutionCallback(
     }
 }
 
-// ============================================================================
 // Box2D — computeRotationBetweenUnitVectors
-// ============================================================================
 
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_core_Box2D_nativeComputeRotationBetweenUnitVectors(
