@@ -1,18 +1,21 @@
 # Boks2D
 
+[![CI](https://github.com/joaomcl/boks2d/actions/workflows/build-lib.yml/badge.svg)](https://github.com/joaomcl/boks2d/actions/workflows/build-lib.yml)
+[![Latest Release](https://img.shields.io/github/v/release/joaomcl/boks2d)](https://github.com/joaomcl/boks2d/releases/latest)
+
 Kotlin Multiplatform bindings for the [Box2D](https://box2d.org/) physics engine (v3). Supported platforms: **Android**, **iOS** and **Desktop**.
 
 ## Performance
 
 Benchmarked using the classic **tumbler** scenario: a square container rotates continuously at 0.5 rad/s while N dynamic circle bodies collide inside it. Body count doubles from 100 to 3200. Each run performs 300 warmup steps followed by 1000 measured steps, reporting average microseconds per step.
 
-Boks2d is compared against [KBox2D](https://github.com/korlibs/kbox2d) (a Kotlin Multiplatform port of Box2D 2.x) and, on JVM only, [dyn4j](https://github.com/dyn4j/dyn4j).
+Boks2D is compared against [KBox2D](https://github.com/korlibs/kbox2d) (a Kotlin Multiplatform port of Box2D 2.x) and, on JVM only, [dyn4j](https://github.com/dyn4j/dyn4j).
 
-**JVM** — Boks2d vs KBox2D vs dyn4j
+**JVM** — Boks2D vs KBox2D vs dyn4j
 
 ![JVM benchmark](.github/assets/plot_jvm.svg)
 
-**iOS** — Boks2d vs KBox2D
+**iOS** — Boks2D vs KBox2D
 
 ![iOS benchmark](.github/assets/plot_iOS.svg)
 
@@ -26,6 +29,10 @@ dependencies {
     implementation("io.github.joaomcl:boks2d:<version>")
 }
 ```
+
+## Documentation
+
+Full API reference at **[joaomcl.github.io/boks2d](https://joaomcl.github.io/boks2d/)**
 
 ## Usage
 
