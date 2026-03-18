@@ -11,11 +11,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: [self-hosted, macOS]
+          - os: macos-latest
             task: buildJniMacosArm64
             platform: macos-arm64
             artifact_name: libboks2d-macos-arm64.dylib
-          - os: [self-hosted, macOS]
+          - os: macos-latest
             task: buildJniMacosX64
             platform: macos-x64
             artifact_name: libboks2d-macos-x64.dylib
