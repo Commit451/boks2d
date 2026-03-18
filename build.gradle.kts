@@ -14,7 +14,7 @@ plugins {
 }
 
 group = "io.github.joaomcl"
-version = findProperty("version") as String? ?: "0.1.0-SNAPSHOT"
+version = findProperty("version") as String? ?: "0.0.0-SNAPSHOT"
 
 repositories {
     google()
