@@ -101,6 +101,10 @@ actual class World actual constructor(def: WorldDef) {
         }
 
     actual fun destroy() {
+        customFilterRef?.dispose()
+        customFilterRef = null
+        preSolveRef?.dispose()
+        preSolveRef = null
         b2DestroyWorld(id)
     }
 

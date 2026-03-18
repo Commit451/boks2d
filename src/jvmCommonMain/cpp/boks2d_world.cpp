@@ -40,11 +40,14 @@ Java_io_github_joaomcl_boks2d_core_World_nativeCreate(
     return (jint)b2StoreWorldId(worldId);
 }
 
+static void cleanupWorldCallbacks(JNIEnv* env, uint32_t key);
+
 JNIEXPORT void JNICALL
 Java_io_github_joaomcl_boks2d_core_World_nativeDestroy(
     JNIEnv* env, jclass clazz,
     jint handle
 ) {
+    cleanupWorldCallbacks(env, (uint32_t)handle);
     b2WorldId worldId = b2LoadWorldId((uint32_t)handle);
     b2DestroyWorld(worldId);
 }
@@ -962,6 +965,37 @@ static float globalRestitutionTrampoline(float restitutionA, int materialIdA, fl
 // Global refs for friction/restitution callbacks (keyed by world handle)
 static std::unordered_map<uint32_t, jobject> g_frictionGlobalRefs;
 static std::unordered_map<uint32_t, jobject> g_restitutionGlobalRefs;
+
+static void cleanupWorldCallbacks(JNIEnv* env, uint32_t key) {
+    auto it1 = g_customFilterCtxMap.find(key);
+    if (it1 != g_customFilterCtxMap.end()) {
+        env->DeleteGlobalRef(it1->second->callback);
+        env->DeleteGlobalRef(it1->second->shapeClass);
+        env->DeleteGlobalRef(it1->second->boolClass);
+        delete it1->second;
+        g_customFilterCtxMap.erase(it1);
+    }
+    auto it2 = g_preSolveCtxMap.find(key);
+    if (it2 != g_preSolveCtxMap.end()) {
+        env->DeleteGlobalRef(it2->second->callback);
+        env->DeleteGlobalRef(it2->second->shapeClass);
+        env->DeleteGlobalRef(it2->second->boolClass);
+        delete it2->second;
+        g_preSolveCtxMap.erase(it2);
+    }
+    auto it3 = g_frictionGlobalRefs.find(key);
+    if (it3 != g_frictionGlobalRefs.end()) {
+        if (g_frCallback == it3->second) { g_frEnv = nullptr; g_frCallback = nullptr; }
+        env->DeleteGlobalRef(it3->second);
+        g_frictionGlobalRefs.erase(it3);
+    }
+    auto it4 = g_restitutionGlobalRefs.find(key);
+    if (it4 != g_restitutionGlobalRefs.end()) {
+        if (g_resCallback == it4->second) { g_resEnv = nullptr; g_resCallback = nullptr; }
+        env->DeleteGlobalRef(it4->second);
+        g_restitutionGlobalRefs.erase(it4);
+    }
+}
 
 // JNI exports for query callbacks
 
