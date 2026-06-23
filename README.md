@@ -1,7 +1,7 @@
 # Boks2D
 
-[![CI](https://github.com/joaomcl/boks2d/actions/workflows/build-lib.yml/badge.svg)](https://github.com/joaomcl/boks2d/actions/workflows/build-lib.yml)
-[![Latest Release](https://img.shields.io/github/v/release/joaomcl/boks2d)](https://github.com/joaomcl/boks2d/releases/latest)
+[![CI](https://github.com/Commit451/boks2d/actions/workflows/build-lib.yml/badge.svg)](https://github.com/Commit451/boks2d/actions/workflows/build-lib.yml)
+[![Latest Release](https://img.shields.io/github/v/release/Commit451/boks2d)](https://github.com/Commit451/boks2d/releases/latest)
 
 Kotlin Multiplatform bindings for the [Box2D](https://box2d.org/) physics engine (v3). Supported platforms: **Android**, **iOS** and **Desktop**.
 
@@ -26,13 +26,13 @@ The benchmark code is in the [`benchmark/`](benchmark/) directory and can be rep
 ```kotlin
 // build.gradle.kts
 dependencies {
-    implementation("io.github.joaomcl:boks2d:<version>")
+    implementation("com.commit451:boks2d:<version>")
 }
 ```
 
 ## Documentation
 
-Full API reference at **[joaomcl.github.io/boks2d](https://joaomcl.github.io/boks2d/)**
+Full API reference at **[commit451.github.io/boks2d](https://commit451.github.io/boks2d/)**
 
 ## Usage
 

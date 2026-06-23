@@ -126,6 +126,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: maven-repo-boks2d
-          path: ~/.m2/repository/io/github/joaomcl/
+          path: ~/.m2/repository/com/commit451/
           if-no-files-found: error
           retention-days: 7

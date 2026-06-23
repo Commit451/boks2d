@@ -1,3 +1,5 @@
+import com.vanniktech.maven.publish.JavadocJar
+import com.vanniktech.maven.publish.KotlinMultiplatform
 import org.gradle.internal.os.OperatingSystem
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -13,8 +15,12 @@ plugins {
     id("com.vanniktech.maven.publish") version "0.35.0"
 }
 
-group = "io.github.joaomcl"
-version = findProperty("version") as String? ?: "0.0.0-SNAPSHOT"
+fun gradleProperty(name: String): String? = findProperty(name) as String?
+
+group = gradleProperty("GROUP") ?: "com.commit451"
+version = gradleProperty("VERSION_NAME")
+    ?: gradleProperty("version")
+    ?: "0.0.1-SNAPSHOT"
 
 repositories {
     google()
@@ -443,37 +449,10 @@ dokka {
 }
 
 mavenPublishing {
-    publishToMavenCentral()
-    if (project.hasProperty("signingInMemoryKey")) {
+    configure(KotlinMultiplatform(javadocJar = JavadocJar.Empty()))
+    publishToMavenCentral(automaticRelease = true)
+    if (System.getenv("RELEASE_SIGNING_ENABLED") == "true") {
         signAllPublications()
-    }
-
-    pom {
-        name.set("Boks2D")
-        description.set("Kotlin Multiplatform bindings for Box2D physics engine")
-        url.set("https://github.com/joaomcl/boks2d")
-
-        licenses {
-            license {
-                name.set("MIT License")
-                url.set("https://opensource.org/licenses/MIT")
-            }
-        }
-
-        developers {
-            developer {
-                id.set("joaomcl")
-                name.set("João Marcos Câmara de Lima")
-                email.set("jo@omcl.fyi")
-                url.set("https://github.com/joaomcl")
-            }
-        }
-
-        scm {
-            url.set("https://github.com/joaomcl/boks2d")
-            connection.set("scm:git:git://github.com/joaomcl/boks2d.git")
-            developerConnection.set("scm:git:ssh://git@github.com/joaomcl/boks2d.git")
-        }
     }
 }
 
@@ -507,7 +486,7 @@ val verifyArtifacts by tasks.registering {
     dependsOn("publishToMavenLocal")
 
     doLast {
-        val mavenLocal = file("${System.getProperty("user.home")}/.m2/repository/io/github/joaomcl")
+        val mavenLocal = file("${System.getProperty("user.home")}/.m2/repository/${project.group.toString().replace('.', '/')}")
         val isCI = System.getenv("CI") == "true"
         val errors = mutableListOf<String>()
 
