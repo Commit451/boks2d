@@ -1,0 +1,19 @@
+[versions]
+kotlin = "2.1.21"
+agp = "8.12.3"
+dokka = "2.1.0"
+vanniktech = "0.35.0"
+kbox2d = "3.3.0"
+dyn4j = "5.0.2"
+boks2dPublished = "0.1.0"
+
+[libraries]
+kbox2d = { module = "com.soywiz.korlibs.kbox2d:kbox2d", version.ref = "kbox2d" }
+dyn4j = { module = "org.dyn4j:dyn4j", version.ref = "dyn4j" }
+boks2d = { module = "io.github.joaomcl:boks2d", version.ref = "boks2dPublished" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+android-library = { id = "com.android.library", version.ref = "agp" }
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
+vanniktech-maven-publish = { id = "com.vanniktech.maven.publish", version.ref = "vanniktech" }
