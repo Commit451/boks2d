@@ -9,10 +9,10 @@ import java.util.zip.ZipFile
 val currentOs: OperatingSystem = OperatingSystem.current()
 
 plugins {
-    kotlin("multiplatform") version "2.1.21"
-    id("com.android.library") version "8.12.3"
-    id("org.jetbrains.dokka") version "2.1.0"
-    id("com.vanniktech.maven.publish") version "0.35.0"
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.library)
+    alias(libs.plugins.dokka)
+    alias(libs.plugins.vanniktech.maven.publish)
 }
 
 fun gradleProperty(name: String): String? = findProperty(name) as String?
