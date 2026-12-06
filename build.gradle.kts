@@ -10,7 +10,7 @@ val currentOs: OperatingSystem = OperatingSystem.current()
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.multiplatform.library)
     alias(libs.plugins.dokka)
     alias(libs.plugins.vanniktech.maven.publish)
 }
@@ -189,7 +189,7 @@ val buildJniMacosX64 = desktopJniBuildTasks["MacosX64"]!!
 val buildJniLinuxX64 = desktopJniBuildTasks["LinuxX64"]!!
 val buildJniWindowsX64 = desktopJniBuildTasks["WindowsX64"]!!
 
-val buildJniDesktop by tasks.registering {
+val buildJniDesktop = tasks.register("buildJniDesktop") {
     group = "jni"
     description = "Build JNI library for current desktop platform"
 
@@ -260,9 +260,15 @@ if (androidNdkDir != null) {
     logger.warn("Set ANDROID_NDK_HOME or install NDK via Android Studio.")
 }
 
-val buildJniAndroid by tasks.registering {
+abstract class AndroidJniLibraries : DefaultTask() {
+    @get:OutputDirectory
+    abstract val outputDirectory: DirectoryProperty
+}
+
+val buildJniAndroid = tasks.register<AndroidJniLibraries>("buildJniAndroid") {
     group = "jni"
     description = "Build JNI library for all Android ABIs"
+    outputDirectory.set(androidJniLibsDir)
     if (androidNdkDir != null) {
         dependsOn(androidAbis.map { abi ->
             val abiTaskName = abi.replace("-", "")
@@ -290,15 +296,13 @@ kotlin {
         }
     }
 
-    androidTarget {
-        compilations.all {
-            compileTaskProvider.configure {
-                compilerOptions {
-                    jvmTarget.set(JvmTarget.JVM_11)
-                }
-            }
+    android {
+        namespace = "io.github.joaomcl.boks2d"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
         }
-        publishLibraryVariants("release")
     }
 
     listOf(
@@ -318,6 +322,13 @@ kotlin {
     }
 
     targets.withType<KotlinNativeTarget> {
+        // Keep the existing iOS 13 minimum instead of inheriting newer Kotlin defaults.
+        compilerOptions {
+            freeCompilerArgs.add("-Xoverride-konan-properties=minVersion.ios=13.0")
+        }
+        binaries.configureEach {
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=13.0"
+        }
         compilations.getByName("main") {
             cinterops.all {
                 tasks.named(interopProcessingTaskName) {
@@ -340,7 +351,7 @@ kotlin {
 
         commonTest {
             dependencies {
-                implementation(kotlin("test"))
+                implementation(libs.kotlin.test)
             }
         }
 
@@ -398,27 +409,12 @@ kotlin {
     }
 }
 
-android {
-    namespace = "io.github.joaomcl.boks2d"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 21
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDir(androidJniLibsDir)
-        }
-    }
-
-    project.tasks.named("preBuild") {
-        dependsOn(buildJniAndroid)
+androidComponents {
+    onVariants { variant ->
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(
+            buildJniAndroid,
+            AndroidJniLibraries::outputDirectory
+        )
     }
 }
 
@@ -480,7 +476,7 @@ tasks.named<Test>("jvmTest") {
     systemProperty("java.library.path", libDir.absolutePath)
 }
 
-val verifyArtifacts by tasks.registering {
+val verifyArtifacts = tasks.register("verifyArtifacts") {
     group = "verification"
     description = "Verify all artifacts contain the expected native libraries"
     dependsOn("publishToMavenLocal")

@@ -1,8 +1,14 @@
 [versions]
-kotlin = "2.2.20"
+kotlin = "2.5.0"
 compose = "1.8.0"
+boks2d = "0.1.0"
+kbox2d = "3.3.0"
+dyn4j = "5.0.2"
 
 [libraries]
+boks2d = { module = "io.github.joaomcl:boks2d", version.ref = "boks2d" }
+kbox2d = { module = "com.soywiz.korlibs.kbox2d:kbox2d", version.ref = "kbox2d" }
+dyn4j = { module = "org.dyn4j:dyn4j", version.ref = "dyn4j" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 
 [plugins]
