@@ -260,15 +260,9 @@ if (androidNdkDir != null) {
     logger.warn("Set ANDROID_NDK_HOME or install NDK via Android Studio.")
 }
 
-abstract class AndroidJniLibraries : DefaultTask() {
-    @get:OutputDirectory
-    abstract val outputDirectory: DirectoryProperty
-}
-
-val buildJniAndroid = tasks.register<AndroidJniLibraries>("buildJniAndroid") {
+val buildJniAndroid = tasks.register("buildJniAndroid") {
     group = "jni"
     description = "Build JNI library for all Android ABIs"
-    outputDirectory.set(androidJniLibsDir)
     if (androidNdkDir != null) {
         dependsOn(androidAbis.map { abi ->
             val abiTaskName = abi.replace("-", "")
@@ -300,6 +294,7 @@ kotlin {
         namespace = "io.github.joaomcl.boks2d"
         compileSdk = libs.versions.android.compileSdk.get().toInt()
         minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
         }
@@ -355,11 +350,11 @@ kotlin {
             }
         }
 
-        val jvmCommonMain by creating {
+        val jvmCommonMain = create("jvmCommonMain") {
             dependsOn(commonMain.get())
         }
 
-        val jvmCommonTest by creating {
+        val jvmCommonTest = create("jvmCommonTest") {
             dependsOn(commonTest.get())
         }
 
@@ -375,11 +370,15 @@ kotlin {
             dependsOn(jvmCommonMain)
         }
 
-        val nativeMain by creating {
+        named("androidHostTest") {
+            dependsOn(jvmCommonTest)
+        }
+
+        val nativeMain = create("nativeMain") {
             dependsOn(commonMain.get())
         }
 
-        val nativeTest by creating {
+        val nativeTest = create("nativeTest") {
             dependsOn(commonTest.get())
         }
 
@@ -411,10 +410,9 @@ kotlin {
 
 androidComponents {
     onVariants { variant ->
-        variant.sources.jniLibs?.addGeneratedSourceDirectory(
-            buildJniAndroid,
-            AndroidJniLibraries::outputDirectory
-        )
+        // CI supplies these files from its native matrix and excludes the build task.
+        variant.sources.jniLibs?.addStaticSourceDirectory("build/androidJniLibs")
+        variant.lifecycleTasks.registerPreBuild(buildJniAndroid)
     }
 }
 
@@ -461,7 +459,7 @@ tasks.named<Jar>("jvmJar") {
     }
 }
 
-tasks.named<Test>("jvmTest") {
+tasks.withType<Test>().configureEach {
     dependsOn(buildJniDesktop)
 
     val arch = System.getProperty("os.arch")

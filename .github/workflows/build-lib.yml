@@ -161,11 +161,12 @@ jobs:
           path: build/androidJniLibs/x86/
 
       # Run tests (fail fast before publishing)
-      - name: Run JVM tests
+      - name: Run JVM and Android host tests
         run: |
-          ./gradlew jvmTest \
+          ./gradlew jvmTest testAndroidHostTest \
             -x buildJniMacosArm64 -x buildJniMacosX64 \
             -x buildJniLinuxX64 -x buildJniWindowsX64 \
+            -x buildJniAndroid \
             --no-daemon --warning-mode all
 
       - name: Run iOS tests
