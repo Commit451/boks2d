@@ -11,6 +11,7 @@ val currentOs: OperatingSystem = OperatingSystem.current()
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.multiplatform.library)
+    alias(libs.plugins.android.lint)
     alias(libs.plugins.dokka)
     alias(libs.plugins.vanniktech.maven.publish)
 }
@@ -479,9 +480,11 @@ val verifyArtifacts = tasks.register("verifyArtifacts") {
     description = "Verify all artifacts contain the expected native libraries"
     dependsOn("publishToMavenLocal")
 
+    val artifactVersion = project.version.toString()
+    val mavenLocal = file("${System.getProperty("user.home")}/.m2/repository/${project.group.toString().replace('.', '/')}")
+    val isCI = providers.environmentVariable("CI").orNull == "true"
+
     doLast {
-        val mavenLocal = file("${System.getProperty("user.home")}/.m2/repository/${project.group.toString().replace('.', '/')}")
-        val isCI = System.getenv("CI") == "true"
         val errors = mutableListOf<String>()
 
         fun File.zipContents() = ZipFile(this).use { zip ->
@@ -492,7 +495,7 @@ val verifyArtifacts = tasks.register("verifyArtifacts") {
             .firstOrNull { it.name.matches(Regex(pattern)) }
 
         println("\nJVM JAR:")
-        val jvmJar = findArtifact(".*-jvm-${version}\\.jar$")
+        val jvmJar = findArtifact(".*-jvm-${artifactVersion}\\.jar$")
             ?.takeIf { !it.name.contains("sources") && !it.name.contains("javadoc") }
 
         if (jvmJar == null) {
@@ -513,7 +516,7 @@ val verifyArtifacts = tasks.register("verifyArtifacts") {
         }
 
         println("\nAndroid AAR:")
-        val aar = findArtifact(".*-android-${version}\\.aar$")
+        val aar = findArtifact(".*-android-${artifactVersion}\\.aar$")
 
         if (aar == null) {
             errors += "Android AAR not found"
@@ -528,16 +531,16 @@ val verifyArtifacts = tasks.register("verifyArtifacts") {
 
         println("\niOS klibs:")
         listOf("iosarm64", "iossimulatorarm64", "iosx64").forEach { target ->
-            val dir = mavenLocal.resolve("boks2d-$target/$version")
+            val dir = mavenLocal.resolve("boks2d-$target/$artifactVersion")
 
-            val mainKlib = dir.resolve("boks2d-$target-${version}.klib")
+            val mainKlib = dir.resolve("boks2d-$target-${artifactVersion}.klib")
             if (!mainKlib.exists()) {
                 errors += "iOS $target: Main klib not found"
             } else if (mainKlib.zipContents().none { it.endsWith(".knm") }) {
                 errors += "iOS $target: No Kotlin IR in main klib"
             }
 
-            val cinteropKlib = dir.resolve("boks2d-$target-${version}-cinterop-box2d.klib")
+            val cinteropKlib = dir.resolve("boks2d-$target-${artifactVersion}-cinterop-box2d.klib")
             if (!cinteropKlib.exists()) {
                 errors += "iOS $target: Cinterop klib not found"
             } else if (cinteropKlib.zipContents().none { it.contains("libbox2d.a") }) {
