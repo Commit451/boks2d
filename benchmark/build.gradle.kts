@@ -24,14 +24,23 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
 
+    targets.withType<org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget>().configureEach {
+        compilerOptions {
+            freeCompilerArgs.add("-Xoverride-konan-properties=minVersion.ios=13.0")
+        }
+        binaries.configureEach {
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=13.0"
+        }
+    }
+
     sourceSets {
         commonMain.dependencies {
-            implementation("io.github.joaomcl:boks2d:0.1.0")
-            implementation("com.soywiz.korlibs.kbox2d:kbox2d:3.3.0")
+            implementation(libs.boks2d)
+            implementation(libs.kbox2d)
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
-            implementation("org.dyn4j:dyn4j:5.0.2")
+            implementation(libs.dyn4j)
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

@@ -10,7 +10,8 @@ val currentOs: OperatingSystem = OperatingSystem.current()
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
-    alias(libs.plugins.android.library)
+    alias(libs.plugins.android.multiplatform.library)
+    alias(libs.plugins.android.lint)
     alias(libs.plugins.dokka)
     alias(libs.plugins.vanniktech.maven.publish)
 }
@@ -189,7 +190,7 @@ val buildJniMacosX64 = desktopJniBuildTasks["MacosX64"]!!
 val buildJniLinuxX64 = desktopJniBuildTasks["LinuxX64"]!!
 val buildJniWindowsX64 = desktopJniBuildTasks["WindowsX64"]!!
 
-val buildJniDesktop by tasks.registering {
+val buildJniDesktop = tasks.register("buildJniDesktop") {
     group = "jni"
     description = "Build JNI library for current desktop platform"
 
@@ -260,7 +261,7 @@ if (androidNdkDir != null) {
     logger.warn("Set ANDROID_NDK_HOME or install NDK via Android Studio.")
 }
 
-val buildJniAndroid by tasks.registering {
+val buildJniAndroid = tasks.register("buildJniAndroid") {
     group = "jni"
     description = "Build JNI library for all Android ABIs"
     if (androidNdkDir != null) {
@@ -290,15 +291,14 @@ kotlin {
         }
     }
 
-    androidTarget {
-        compilations.all {
-            compileTaskProvider.configure {
-                compilerOptions {
-                    jvmTarget.set(JvmTarget.JVM_11)
-                }
-            }
+    android {
+        namespace = "io.github.joaomcl.boks2d"
+        compileSdk = libs.versions.android.compileSdk.get().toInt()
+        minSdk = libs.versions.android.minSdk.get().toInt()
+        withHostTest {}
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
         }
-        publishLibraryVariants("release")
     }
 
     listOf(
@@ -318,6 +318,13 @@ kotlin {
     }
 
     targets.withType<KotlinNativeTarget> {
+        // Keep the existing iOS 13 minimum instead of inheriting newer Kotlin defaults.
+        compilerOptions {
+            freeCompilerArgs.add("-Xoverride-konan-properties=minVersion.ios=13.0")
+        }
+        binaries.configureEach {
+            freeCompilerArgs += "-Xoverride-konan-properties=minVersion.ios=13.0"
+        }
         compilations.getByName("main") {
             cinterops.all {
                 tasks.named(interopProcessingTaskName) {
@@ -340,15 +347,15 @@ kotlin {
 
         commonTest {
             dependencies {
-                implementation(kotlin("test"))
+                implementation(libs.kotlin.test)
             }
         }
 
-        val jvmCommonMain by creating {
+        val jvmCommonMain = create("jvmCommonMain") {
             dependsOn(commonMain.get())
         }
 
-        val jvmCommonTest by creating {
+        val jvmCommonTest = create("jvmCommonTest") {
             dependsOn(commonTest.get())
         }
 
@@ -364,11 +371,15 @@ kotlin {
             dependsOn(jvmCommonMain)
         }
 
-        val nativeMain by creating {
+        named("androidHostTest") {
+            dependsOn(jvmCommonTest)
+        }
+
+        val nativeMain = create("nativeMain") {
             dependsOn(commonMain.get())
         }
 
-        val nativeTest by creating {
+        val nativeTest = create("nativeTest") {
             dependsOn(commonTest.get())
         }
 
@@ -398,27 +409,11 @@ kotlin {
     }
 }
 
-android {
-    namespace = "io.github.joaomcl.boks2d"
-    compileSdk = 36
-
-    defaultConfig {
-        minSdk = 21
-    }
-
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
-
-    sourceSets {
-        getByName("main") {
-            jniLibs.srcDir(androidJniLibsDir)
-        }
-    }
-
-    project.tasks.named("preBuild") {
-        dependsOn(buildJniAndroid)
+androidComponents {
+    onVariants { variant ->
+        // CI supplies these files from its native matrix and excludes the build task.
+        variant.sources.jniLibs?.addStaticSourceDirectory("build/androidJniLibs")
+        variant.lifecycleTasks.registerPreBuild(buildJniAndroid)
     }
 }
 
@@ -465,7 +460,7 @@ tasks.named<Jar>("jvmJar") {
     }
 }
 
-tasks.named<Test>("jvmTest") {
+tasks.withType<Test>().configureEach {
     dependsOn(buildJniDesktop)
 
     val arch = System.getProperty("os.arch")
@@ -480,14 +475,16 @@ tasks.named<Test>("jvmTest") {
     systemProperty("java.library.path", libDir.absolutePath)
 }
 
-val verifyArtifacts by tasks.registering {
+val verifyArtifacts = tasks.register("verifyArtifacts") {
     group = "verification"
     description = "Verify all artifacts contain the expected native libraries"
     dependsOn("publishToMavenLocal")
 
+    val artifactVersion = project.version.toString()
+    val mavenLocal = file("${System.getProperty("user.home")}/.m2/repository/${project.group.toString().replace('.', '/')}")
+    val isCI = providers.environmentVariable("CI").orNull == "true"
+
     doLast {
-        val mavenLocal = file("${System.getProperty("user.home")}/.m2/repository/${project.group.toString().replace('.', '/')}")
-        val isCI = System.getenv("CI") == "true"
         val errors = mutableListOf<String>()
 
         fun File.zipContents() = ZipFile(this).use { zip ->
@@ -498,7 +495,7 @@ val verifyArtifacts by tasks.registering {
             .firstOrNull { it.name.matches(Regex(pattern)) }
 
         println("\nJVM JAR:")
-        val jvmJar = findArtifact(".*-jvm-${version}\\.jar$")
+        val jvmJar = findArtifact(".*-jvm-${artifactVersion}\\.jar$")
             ?.takeIf { !it.name.contains("sources") && !it.name.contains("javadoc") }
 
         if (jvmJar == null) {
@@ -519,7 +516,7 @@ val verifyArtifacts by tasks.registering {
         }
 
         println("\nAndroid AAR:")
-        val aar = findArtifact(".*-android-${version}\\.aar$")
+        val aar = findArtifact(".*-android-${artifactVersion}\\.aar$")
 
         if (aar == null) {
             errors += "Android AAR not found"
@@ -534,16 +531,16 @@ val verifyArtifacts by tasks.registering {
 
         println("\niOS klibs:")
         listOf("iosarm64", "iossimulatorarm64", "iosx64").forEach { target ->
-            val dir = mavenLocal.resolve("boks2d-$target/$version")
+            val dir = mavenLocal.resolve("boks2d-$target/$artifactVersion")
 
-            val mainKlib = dir.resolve("boks2d-$target-${version}.klib")
+            val mainKlib = dir.resolve("boks2d-$target-${artifactVersion}.klib")
             if (!mainKlib.exists()) {
                 errors += "iOS $target: Main klib not found"
             } else if (mainKlib.zipContents().none { it.endsWith(".knm") }) {
                 errors += "iOS $target: No Kotlin IR in main klib"
             }
 
-            val cinteropKlib = dir.resolve("boks2d-$target-${version}-cinterop-box2d.klib")
+            val cinteropKlib = dir.resolve("boks2d-$target-${artifactVersion}-cinterop-box2d.klib")
             if (!cinteropKlib.exists()) {
                 errors += "iOS $target: Cinterop klib not found"
             } else if (cinteropKlib.zipContents().none { it.contains("libbox2d.a") }) {

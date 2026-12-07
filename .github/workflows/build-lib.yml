@@ -8,7 +8,72 @@ on:
   workflow_dispatch:
   workflow_call:
 
+permissions:
+  contents: read
+
 jobs:
+  benchmark:
+    name: Benchmark tests
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: benchmark
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Run JVM and iOS benchmarks
+        run: ./gradlew jvmTest iosSimulatorArm64Test --no-daemon --warning-mode all
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-test-results
+          path: benchmark/build/test-results/
+          retention-days: 7
+
+  sample:
+    name: Compose sample
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: samples/CMPApp
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@v4
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build and check Android, JVM and iOS sample targets
+        run: >-
+          ./gradlew :androidApp:assembleDebug :androidApp:bundleRelease
+          :androidApp:testDebugUnitTest :androidApp:lintRelease
+          :composeApp:jvmJar :composeApp:jvmTest
+          :composeApp:linkDebugFrameworkIosSimulatorArm64
+          --no-daemon --warning-mode all
+      - name: Upload test and lint results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: sample-verification-results
+          path: |
+            samples/CMPApp/*/build/test-results/
+            samples/CMPApp/*/build/reports/lint-results*.xml
+          retention-days: 7
+
   build-desktop-natives:
     name: Desktop Natives
     uses: ./.github/workflows/_build-native-desktop.yml
@@ -21,12 +86,14 @@ jobs:
     name: Package
     needs: [build-desktop-natives, build-android-natives]
     runs-on: macos-latest
+    timeout-minutes: 45
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           submodules: recursive
+          persist-credentials: false
 
       - name: Setup Java
         uses: actions/setup-java@v5
@@ -41,7 +108,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
 
       - name: Clean
-        run: ./gradlew clean --no-daemon
+        run: ./gradlew clean --no-daemon --warning-mode all
 
       # Download desktop natives
       - name: Download macOS arm64 native
@@ -94,15 +161,16 @@ jobs:
           path: build/androidJniLibs/x86/
 
       # Run tests (fail fast before publishing)
-      - name: Run JVM tests
+      - name: Run JVM and Android host tests
         run: |
-          ./gradlew jvmTest \
+          ./gradlew jvmTest testAndroidHostTest \
             -x buildJniMacosArm64 -x buildJniMacosX64 \
             -x buildJniLinuxX64 -x buildJniWindowsX64 \
-            --no-daemon
+            -x buildJniAndroid \
+            --no-daemon --warning-mode all
 
       - name: Run iOS tests
-        run: ./gradlew iosSimulatorArm64Test --no-daemon
+        run: ./gradlew iosSimulatorArm64Test --no-daemon --warning-mode all
 
       # Publish to Maven Local (builds iOS from scratch on macOS)
       - name: Publish to Maven Local
@@ -111,7 +179,7 @@ jobs:
             -x buildJniMacosArm64 -x buildJniMacosX64 \
             -x buildJniLinuxX64 -x buildJniWindowsX64 \
             -x buildJniAndroid \
-            --no-daemon
+            --no-daemon --warning-mode all
 
       - name: Verify artifacts
         run: |
@@ -119,7 +187,20 @@ jobs:
             -x buildJniMacosArm64 -x buildJniMacosX64 \
             -x buildJniLinuxX64 -x buildJniWindowsX64 \
             -x buildJniAndroid \
-            --no-daemon
+            --no-daemon --warning-mode all
+
+      - name: Lint Android KMP library
+        run: ./gradlew lint -x buildJniAndroid --no-daemon --warning-mode all
+
+      - name: Upload test and lint results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: library-verification-results
+          path: |
+            build/test-results/
+            build/reports/lint-results*.xml
+          retention-days: 7
 
       # Upload Maven repository for debugging (includes all artifacts: JVM, Android, iOS)
       - name: Upload Maven repository
