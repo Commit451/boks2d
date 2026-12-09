@@ -18,7 +18,7 @@ jobs:
           submodules: recursive
 
       - name: Setup Java
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: 17
@@ -35,7 +35,7 @@ jobs:
         run: ./gradlew dokkaGeneratePublicationHtml -Pversion=${{ env.VERSION }} --no-daemon
 
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v4
+        uses: peaceiris/actions-gh-pages@v4.1.0
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./build/dokka/html
